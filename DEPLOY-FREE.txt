@@ -1,0 +1,111 @@
+二游日历 · 免费长期部署准备
+2026-12-03
+
+当前状态
+部署代码、数据库结构、抓取任务和本地验证已准备；尚未创建 Cloudflare 数据库或 Worker
+本地通过不等于公网可达或 iPhone 已订阅，最终以手机实测为准
+
+选用方案
+Cloudflare Workers：固定 HTTPS 日历地址及设置页
+Cloudflare D1：订阅设置、管理密钥哈希、日程事实和更新时间
+GitHub Actions：每小时第 17 分钟运行一次 Node core，只抓有人订阅的来源组合
+DSH 和浏览器扩展继续调用同一套管理 API；也可直接打开服务的 /settings/ 设置
+不需要购买 VPS 或域名，先使用账户分配的 workers.dev 地址
+Worker 名称和账户子域一旦开始正式订阅就保持不变，防止链接失效
+
+费用边界与维护
+Cloudflare 免费 Workers 当前 10 万请求/日、每请求 10 ms CPU；D1 免费 500 万行读取/日、10 万行写入/日、单库 500 MB
+这些是额度，不是保证永远免费或无限服务。超限、平台规则变化、源站限制和网络可达性均需处理
+重抓和解析放在 Node Actions 中，以减少 Worker CPU 消耗；大订阅的云端 CPU 仍须上线测量
+GitHub 公开源码仓库的标准托管 runner 免费；私有仓库有每月额度，不能据此承诺全天免费运行
+工作流只在默认分支启用，只允许定时或手动触发，未配置 pull_request 触发
+定时任务可能延迟或被丢弃；公开仓库 60 天没有活动可能自动停用，需维护者检查并恢复
+没有加入人为提交或假流量以规避平台限制
+界面会标出超过 3 小时未更新的来源；苹果日历自身刷新频率不由服务控制
+免费版本是个人/开源项目起步方案，未承诺生产服务 SLA
+
+需要用户准备
+1. Cloudflare 免费账号，完成邮箱验证；注册密码和协议由用户本人处理
+2. 独立公开服务源码仓库，用于公开仓库 Actions
+   只公开部署源码；订阅选择、只读链接、管理码、创建码、刷新密钥及数据库不提交
+3. Cloudflare 登录授权，以及创建 D1/Worker 的具体部署确认
+不需要先购买域名，不需要把账号密码发送到聊天中
+
+可部署文件
+运行 node tools/prepare-deployment.mjs 生成 deployment-package/
+此目录从明确文件清单复制，只含源码、许可证、配置模板和工作流
+不包含 .data/、.env、.dev.vars、node_modules、Evidence/、本机地址记录或用户订阅数据
+cloudflare/wrangler.jsonc 的 database_id 是占位值；正式部署前必须替换为新建 D1 ID
+
+上线步骤（须登录账号后执行，本文并不表示这些步骤已完成）
+在独立服务仓库根目录：
+  npm ci
+  npm run build:cloudflare
+  npx wrangler login
+  npx wrangler d1 create gacha-calendar-subscriptions
+将返回 ID 写入 cloudflare/wrangler.jsonc，保持 binding 为 DB
+  npx wrangler d1 migrations apply DB --remote --config cloudflare/wrangler.jsonc
+
+生成两个独立的 32 字节随机密钥，分别保存到密码管理器
+  node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+通过交互式输入设置；密钥不写进配置文件或代码
+  npx wrangler secret put CREATE_KEY --config cloudflare/wrangler.jsonc
+  npx wrangler secret put SYNC_KEY --config cloudflare/wrangler.jsonc
+如平台在首次设置 secret 时要求创建 Worker，应先核对 Worker 名称再继续
+  npx wrangler deploy --config cloudflare/wrangler.jsonc
+
+保存部署返回的长期 HTTPS 地址，例如 https://gacha-calendar-subscription.<账户子域>.workers.dev
+可以将该地址写入 vars.PUBLIC_URL 后再部署，避免以后经不同域名访问生成不同入口
+根路径跳转 /settings/，同源设置页无需额外 CORS 配置
+扩展和 DSH 的实际 Origin 需明确列入 vars.ALLOWED_ORIGINS，逗号分隔
+扩展仍只在用户连接该服务时申请所填域名的可选权限
+不能把整个服务放在需要交互登录的 Access 页面后面，否则苹果日历读不到 ICS
+日历读取通过随机只读令牌；管理 API 另用 Bearer 管理令牌
+
+GitHub Actions 配置
+将 deployment-package/ 内容放入用户已确认的独立公开仓库，使用默认分支
+未设置 SUBSCRIPTION_URL 时工作流会跳过，不进行无配置抓取
+仓库 Actions variable：SUBSCRIPTION_URL = 上面的 HTTPS 源地址，不带 /settings/ 路径
+仓库 Actions secret：SUBSCRIPTION_SYNC_KEY = 与 Cloudflare SYNC_KEY 相同的刷新密钥
+Actions 不持有 Cloudflare 管理 API token，也不持有用户订阅管理密钥
+任务从受刷新密钥保护的接口取“需要抓取的来源组合”，上传共享日程事实
+运行日志仅输出数量；不打印用户订阅 ID、链接或密钥
+先在 /settings/ 创建一份订阅，再手动运行 Refresh calendar sources
+首次抓取前 ICS 返回 503，界面隐藏二维码；读取更新后的订阅后才显示二维码
+本机 127.0.0.1 模式始终不显示二维码
+
+上线验收
+1. 从手机蜂窝网络与常用 Wi-Fi 分别打开设置页；workers.dev 在用户网络上的可达性尚未验证
+2. 健康接口返回正常不代表来源成功，检查设置页每个游戏来源和更新时间
+3. 首次抓取完成后从 iPhone 扫码订阅，确认活动标题、起止时间、游戏名
+4. 改关注列表、再读同一 ICS 地址，确认服务内容更新；随后记录苹果日历实际刷新结果
+5. 在平台重新部署，确认原链接和管理码继续有效
+6. 实网抓取可能被源站拒绝；查看失败状态，按 core 已登记来源手动切换
+7. 在云端观察 Worker CPU 与 D1 消耗；大范围订阅不能用本机耗时冒充免费额度验证
+
+数据恢复与迁移
+D1 免费 Time Travel 默认开启，当前恢复窗口 7 天，可在平台选择时间点恢复
+手动离线备份示例（导出包含私有订阅令牌，存放到私有目录）：
+  npx wrangler d1 export DB --remote --config cloudflare/wrangler.jsonc --output <私有目录>/calendar-backup.sql
+不要把备份加入源码仓库；恢复前先导出当前数据，再在确认的目标数据库演练
+不要删除 D1 或更改 Worker 名称来更新代码
+当前本机 JSON 订阅不会自动迁移到 D1；首次上线将创建新的公网订阅
+本机关注列表保留，不因准备部署而覆盖或删除
+
+验证与工具
+  npm test
+  npm run build:cloudflare
+  npm run test:cloudflare
+  npx wrangler deploy --dry-run --config cloudflare/wrangler.jsonc
+test:cloudflare 使用本地 Workers 真实运行时和 D1，本地临时数据库；源数据为明确测试夹具
+不会连接生产 Cloudflare 数据库，不会上传或发布到公网
+Node 自建模式仍保留；NODE_ENV=production 时强制 HTTPS 源地址、绝对 DATA_FILE 路径及至少 32 字符创建码
+
+官方依据（2026-12-03 核对）
+https://developers.cloudflare.com/workers/platform/limits/
+https://developers.cloudflare.com/d1/platform/pricing/
+https://developers.cloudflare.com/d1/platform/limits/
+https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
+https://developers.cloudflare.com/d1/reference/time-travel/
+https://docs.github.com/en/actions/concepts/billing-and-usage
+https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule

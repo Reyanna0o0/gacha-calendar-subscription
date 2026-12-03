@@ -1,0 +1,12 @@
+node_modules/
+.data/
+.env
+.env.*
+!.env.example
+.dev.vars
+cloudflare/.dev.vars
+.wrangler/
+cloudflare/.wrangler/
+cloudflare/wrangler.local.json
+deployment-package/
+Evidence/

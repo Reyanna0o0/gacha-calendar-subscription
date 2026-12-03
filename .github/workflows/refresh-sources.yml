@@ -1,0 +1,27 @@
+name: Refresh calendar sources
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: calendar-source-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: ${{ vars.SUBSCRIPTION_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refresh active source profiles
+        env:
+          SYNC_URL: ${{ vars.SUBSCRIPTION_URL }}
+          SYNC_KEY: ${{ secrets.SUBSCRIPTION_SYNC_KEY }}
+        run: node tools/refresh-cloudflare.mjs

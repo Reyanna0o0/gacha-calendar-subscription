@@ -1,0 +1,805 @@
+[
+  {
+    "id": "genshin",
+    "name": "原神",
+    "source": "Bwiki 往期祈愿",
+    "eventSource": "Bwiki 活动一览",
+    "altSources": [
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=2&type=1&page_size=20"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=2&type=2&page_size=20"
+      }
+    ]
+  },
+  {
+    "id": "hsr",
+    "name": "崩坏：星穹铁道",
+    "source": "官方公告",
+    "eventSource": "Bwiki 活动一览",
+    "altSources": [
+      {
+        "label": "Bwiki 历史跃迁",
+        "value": "https://wiki.biligame.com/sr/api.php?action=parse&page=%E5%8E%86%E5%8F%B2%E8%B7%83%E8%BF%81&prop=text&format=json&formatversion=2"
+      },
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=6&type=1&page_size=20"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=6&type=2&page_size=20"
+      }
+    ]
+  },
+  {
+    "id": "zzz",
+    "name": "绝区零",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [
+      {
+        "label": "Bwiki 往期调频",
+        "value": "https://wiki.biligame.com/zzz/api.php?action=parse&page=%E5%BE%80%E6%9C%9F%E8%B0%83%E9%A2%91&prop=text&format=json&formatversion=2"
+      },
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=8&type=1&page_size=20"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Bwiki 活动一览",
+        "value": "https://wiki.biligame.com/zzz/api.php?action=parse&page=%E6%B4%BB%E5%8A%A8%E4%B8%80%E8%A7%88&prop=text&format=json&formatversion=2"
+      },
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=8&type=2&page_size=20"
+      }
+    ]
+  },
+  {
+    "id": "bh3",
+    "name": "崩坏3",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=1&type=1&page_size=20"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=1&type=2&page_size=20"
+      }
+    ]
+  },
+  {
+    "id": "bh2",
+    "name": "崩坏学园2",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "wd",
+    "name": "未定事件簿",
+    "source": "米游社公告",
+    "eventSource": "米游社公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "wuwa",
+    "name": "鸣潮",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [
+      {
+        "label": "Bwiki 角色轮换池",
+        "value": "https://wiki.biligame.com/wutheringwaves/api.php?action=parse&page=%E9%A6%96%E9%A1%B5%2F%E8%A7%92%E8%89%B2%E8%BD%AE%E6%8D%A2%E6%B1%A0&prop=text&format=json&formatversion=2"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Bwiki 活动日历",
+        "value": "https://wiki.biligame.com/wutheringwaves/api.php?action=parse&page=%E9%A6%96%E9%A1%B5%2F%E6%B4%BB%E5%8A%A8%E6%97%A5%E5%8E%86&prop=text&format=json&formatversion=2"
+      }
+    ]
+  },
+  {
+    "id": "zspms",
+    "name": "战双帕弥什",
+    "source": "Bwiki 活动旗帜",
+    "eventSource": "官方公告",
+    "altSources": [
+      {
+        "label": "Bwiki 更新公告",
+        "value": "https://wiki.biligame.com/zspms/api.php?action=ask&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B8%B8%E6%88%8F%E6%9B%B4%E6%96%B0%E5%85%AC%E5%91%8A%5D%5D%5B%5B%E7%B1%BB%E5%88%AB%3A%3A%E7%89%88%E6%9C%AC%5D%5D%7C%3F%E6%A0%87%E9%A2%98%7C%3F%E6%97%B6%E9%97%B4%7Csort%3D%E6%97%B6%E9%97%B4%7Corder%3Ddesc%7Climit%3D40&format=json"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Bwiki 活动日历",
+        "value": "https://wiki.biligame.com/zspms/api.php?action=parse&page=Test4%2F%E6%B4%BB%E5%8A%A8%E6%97%A5%E5%8E%86&prop=wikitext&format=json&formatversion=2"
+      },
+      {
+        "label": "Bwiki 更新公告",
+        "value": "https://wiki.biligame.com/zspms/api.php?action=ask&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B8%B8%E6%88%8F%E6%9B%B4%E6%96%B0%E5%85%AC%E5%91%8A%5D%5D%5B%5B%E7%B1%BB%E5%88%AB%3A%3A%E7%89%88%E6%9C%AC%5D%5D%7C%3F%E6%A0%87%E9%A2%98%7C%3F%E6%97%B6%E9%97%B4%7Csort%3D%E6%97%B6%E9%97%B4%7Corder%3Ddesc%7Climit%3D40&format=json"
+      }
+    ]
+  },
+  {
+    "id": "uma-jp",
+    "name": "赛马娘·日服",
+    "source": "官方公告（日文）",
+    "eventSource": "官方公告（日文）",
+    "altSources": [
+      {
+        "label": "umapyoi（无卡池名）",
+        "value": "https://api.umapyoi.net/api/v1/gacha"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Bwiki 活动往期归档",
+        "value": "https://wiki.biligame.com/umamusume/api.php?action=parse&page=活动&prop=text&format=json&formatversion=2"
+      }
+    ]
+  },
+  {
+    "id": "uma-global",
+    "name": "赛马娘·国际服",
+    "source": "GameTora",
+    "eventSource": "GameTora",
+    "altSources": [
+      {
+        "label": "GachaTracker（英文 · 不可靠）",
+        "value": "https://gachatracker.app/games/umamusume/banners/"
+      },
+      {
+        "label": "官方公告（英文 · 不可靠）",
+        "value": "https://umamusume.com/api/ajax/pr_info_index?format=json"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "官方公告（英文 · 不可靠）",
+        "value": "https://umamusume.com/api/ajax/pr_info_index?format=json"
+      }
+    ]
+  },
+  {
+    "id": "uma-tw",
+    "name": "赛马娘·繁中服",
+    "source": "Komoe 官方公告",
+    "eventSource": "Komoe 官方公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "uma-kr",
+    "name": "赛马娘·韩服",
+    "source": "Daum 月度日程",
+    "eventSource": "Daum 月度日程",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "pcr-jp",
+    "name": "公主连结Re:Dive·日服",
+    "source": "官网公告（日文）",
+    "eventSource": "官网公告（日文）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "pcr-tw",
+    "name": "公主连结Re:Dive·繁中服",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "gbf",
+    "name": "碧蓝幻想·日服",
+    "source": "",
+    "eventSource": "wiki 活动一览（gbf-wiki）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "uma-cn",
+    "name": "闪耀！优俊少女",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [
+      {
+        "label": "Bwiki 简中社区推算卡池",
+        "value": "https://wiki.biligame.com/umamusume/api.php?action=parse&page=简中卡池&prop=text&format=json&formatversion=2"
+      }
+    ],
+    "eventAltSources": []
+  },
+  {
+    "id": "bandori",
+    "name": "BanG Dream！少女乐团派对·国服",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [
+      {
+        "label": "Bestdori 扭蛋",
+        "value": "https://bestdori.com/api/gacha/all.5.json"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Bestdori 活动",
+        "value": "https://bestdori.com/api/events/all.5.json"
+      }
+    ]
+  },
+  {
+    "id": "ournotes",
+    "name": "BanG Dream！OurNotes·日服",
+    "source": "SPICA",
+    "eventSource": "SPICA",
+    "altSources": [],
+    "eventAltSources": [
+      {
+        "label": "官方公告（日文）",
+        "value": "https://bang-dream-on.bushimo.jp/wp-json/wp/v2/posts?per_page=20&page=1"
+      }
+    ]
+  },
+  {
+    "id": "ournotes-global",
+    "name": "BanG Dream！OurNotes·国际服",
+    "source": "SPICA",
+    "eventSource": "SPICA",
+    "altSources": [
+      {
+        "label": "BHK官方公告",
+        "value": "https://l11-web-api.biligames.com/game/news/page?game_base_id=118241&show_position=1&lang=en"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "BHK官方公告",
+        "value": "https://l11-web-api.biligames.com/game/news/page?game_base_id=118241&show_position=1&lang=en"
+      }
+    ]
+  },
+  {
+    "id": "yslz",
+    "name": "以闪亮之名",
+    "source": "Bwiki 限时追光",
+    "eventSource": "Bwiki 活动一览",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "wxnn",
+    "name": "无限暖暖",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "nikki4",
+    "name": "闪耀暖暖",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "p5x",
+    "name": "女神异闻录：夜幕魅影",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "nte",
+    "name": "异环",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [
+      {
+        "label": "LDSHOP",
+        "value": "https://www.ldshop.gg/tw/blog/nte/neverness-to-everness-banner.html"
+      }
+    ],
+    "eventAltSources": []
+  },
+  {
+    "id": "tof",
+    "name": "幻塔",
+    "source": "官网公告",
+    "eventSource": "",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "hlr",
+    "name": "时空中的绘旅人",
+    "source": "官网新闻",
+    "eventSource": "官网新闻 + 学院公告",
+    "altSources": [
+      {
+        "label": "B站官方公告",
+        "value": "https://api.bilibili.com/x/polymer/web-dynamic/desktop/v1/feed/space?host_mid=441833336"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "B站官方公告",
+        "value": "https://api.bilibili.com/x/polymer/web-dynamic/desktop/v1/feed/space?host_mid=441833336"
+      }
+    ]
+  },
+  {
+    "id": "yys",
+    "name": "阴阳师",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "gakumas",
+    "name": "学园偶像大师·日服",
+    "source": "melonpapapapa（日文）",
+    "eventSource": "melonpapapapa（日文）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "shinycolors",
+    "name": "偶像大师 闪耀色彩·日服",
+    "source": "melonpapapapa（日文）",
+    "eventSource": "melonpapapapa（日文）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "millisita",
+    "name": "偶像大师 百万现场 剧场时光·日服",
+    "source": "melonpapapapa（日文）",
+    "eventSource": "melonpapapapa（日文）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "deresute",
+    "name": "偶像大师 灰姑娘女孩 星光舞台·日服",
+    "source": "melonpapapapa（日文）",
+    "eventSource": "melonpapapapa（日文）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "shanison",
+    "name": "偶像大师 闪耀色彩 Song for Prism·日服",
+    "source": "melonpapapapa（日文）",
+    "eventSource": "melonpapapapa（日文）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "pjsk",
+    "name": "初音未来：缤纷舞台·国服",
+    "source": "Sekai World 卡池表（代理）",
+    "eventSource": "Sekai World 活动表（代理）",
+    "altSources": [
+      {
+        "label": "Sekai World 卡池表",
+        "value": "https://sekai-world.github.io/sekai-master-db-cn-diff/gachas.json"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Sekai World 活动表",
+        "value": "https://sekai-world.github.io/sekai-master-db-cn-diff/events.json"
+      }
+    ]
+  },
+  {
+    "id": "pjsk-tc",
+    "name": "初音未来：缤纷舞台·繁中服",
+    "source": "Sekai World 卡池表（代理）",
+    "eventSource": "Sekai World 活动表（代理）",
+    "altSources": [
+      {
+        "label": "Sekai World 卡池表",
+        "value": "https://sekai-world.github.io/sekai-master-db-tc-diff/gachas.json"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Sekai World 活动表",
+        "value": "https://sekai-world.github.io/sekai-master-db-tc-diff/events.json"
+      }
+    ]
+  },
+  {
+    "id": "pjsk-kr",
+    "name": "初音未来：缤纷舞台·韩服",
+    "source": "Sekai World 卡池表（韩文 · 代理）",
+    "eventSource": "Sekai World 活动表（韩文 · 代理）",
+    "altSources": [
+      {
+        "label": "Sekai World 卡池表（韩文）",
+        "value": "https://sekai-world.github.io/sekai-master-db-kr-diff/gachas.json"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Sekai World 活动表（韩文）",
+        "value": "https://sekai-world.github.io/sekai-master-db-kr-diff/events.json"
+      }
+    ]
+  },
+  {
+    "id": "ba-cn",
+    "name": "蔚蓝档案·国服",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "ba-global",
+    "name": "蔚蓝档案·国际服",
+    "source": "GameKee 当期卡池",
+    "eventSource": "GameKee 当期活动",
+    "altSources": [
+      {
+        "label": "Nexon 更新日誌（直连不稳）",
+        "value": "https://forum.nexon.com/api/v1/board/3352/threads?alias=bluearchiveTW&countryCode=KR&pageNo=1&paginationType=PAGING&pageSize=30&blockSize=5&hideType=WEB"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Nexon 更新日誌（直连不稳）",
+        "value": "https://forum.nexon.com/api/v1/board/3352/threads?alias=bluearchiveTW&countryCode=KR&pageNo=1&paginationType=PAGING&pageSize=30&blockSize=5&hideType=WEB"
+      }
+    ]
+  },
+  {
+    "id": "ba-jp",
+    "name": "蔚蓝档案·日服",
+    "source": "官方公告（日文）",
+    "eventSource": "官方公告（日文）",
+    "altSources": [
+      {
+        "label": "GameKee 当期卡池",
+        "value": "ba-jp:gamekee"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "GameKee 当期活动",
+        "value": "ba-jp:gamekee"
+      }
+    ]
+  },
+  {
+    "id": "arknights",
+    "name": "明日方舟",
+    "source": "PRTS 卡池一览",
+    "eventSource": "PRTS 活动解析",
+    "altSources": [
+      {
+        "label": "官方公告",
+        "value": "https://web-news.hypergryph.com/api/bulletin?lang=zh-cn&code=arknights&page=1&pageSize=30"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "PRTS 活动一览",
+        "value": "https://prts.wiki/api.php?action=parse&page=%E6%B4%BB%E5%8A%A8%E4%B8%80%E8%A7%88&prop=text&format=json&formatversion=2"
+      }
+    ]
+  },
+  {
+    "id": "endfield",
+    "name": "明日方舟：终末地",
+    "source": "FZ Wiki",
+    "eventSource": "FZ Wiki",
+    "altSources": [
+      {
+        "label": "Canmoe",
+        "value": "https://end.canmoe.com/zh-CN/banner-calendar"
+      },
+      {
+        "label": "GachaTracker（英文）",
+        "value": "https://gachatracker.app/games/endfield/banners/"
+      },
+      {
+        "label": "wiki.gg（英文）",
+        "value": "https://endfield.wiki.gg/api.php?action=parse&page=Headhunting%2FBanners&prop=text&format=json&formatversion=2"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Game8（英文 · 不可靠）",
+        "value": "https://game8.co/games/Arknights-Endfield/archives/535443"
+      }
+    ]
+  },
+  {
+    "id": "fgo",
+    "name": "Fate/Grand Order",
+    "source": "Bwiki",
+    "eventSource": "Bwiki",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "fgo-jp",
+    "name": "Fate/Grand Order·日服",
+    "source": "Atlas Academy（日文）",
+    "eventSource": "Atlas Academy（日文）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "promilia",
+    "name": "蓝色星原：旅谣",
+    "source": "官方公告",
+    "eventSource": "星原档案室",
+    "altSources": [
+      {
+        "label": "星原档案室",
+        "value": "https://promilia.wiki/events"
+      },
+      {
+        "label": "TapTap",
+        "value": "https://www.taptap.cn/app/593829/topic?type=official"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "TapTap",
+        "value": "https://www.taptap.cn/app/593829/topic?type=official"
+      }
+    ]
+  },
+  {
+    "id": "promilia-global",
+    "name": "蓝色星原：旅谣 · 国际服",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "hl",
+    "name": "碧蓝航线",
+    "source": "",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "hl-jp",
+    "name": "碧蓝航线·日服",
+    "source": "官网公告（日服）",
+    "eventSource": "官网公告（日服）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "crashfever",
+    "name": "粉碎狂热·日服",
+    "source": "Bwiki 卡池一览",
+    "eventSource": "",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "gwdz",
+    "name": "怪物弹珠·日服",
+    "source": "Bwiki 卡池配置",
+    "eventSource": "Bwiki 活动日历",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "kancolle",
+    "name": "舰队Collection·日服",
+    "source": "",
+    "eventSource": "wiki 活动一览（wikiwiki）",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "czn",
+    "name": "卡厄斯梦境",
+    "source": "TapTap",
+    "eventSource": "TapTap",
+    "altSources": [
+      {
+        "label": "Bwiki（停更）",
+        "value": "https://wiki.biligame.com/czn/api.php?action=parse&page=Module%3AGacha%2Fdata&prop=wikitext&format=json"
+      }
+    ],
+    "eventAltSources": []
+  },
+  {
+    "id": "wuhuamixin",
+    "name": "物华弥新",
+    "source": "Bwiki",
+    "eventSource": "官方公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "kedr",
+    "name": "雪松",
+    "source": "Bwiki",
+    "eventSource": "Bwiki",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "bjhl",
+    "name": "白荆回廊",
+    "source": "Bwiki 历史卡池",
+    "eventSource": "Bwiki 活动一览",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "wqmt",
+    "name": "无期迷途",
+    "source": "Bwiki",
+    "eventSource": "官方公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "pengpeng",
+    "name": "夜幕之下",
+    "source": "",
+    "eventSource": "TapTap",
+    "altSources": [
+      {
+        "label": "Bwiki（停更）",
+        "value": "https://wiki.biligame.com/ymzx/api.php?action=ask&format=json&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E5%A5%91%E7%BA%A6%5D%5D%5B%5B%E6%9D%A1%E7%9B%AE%E7%B1%BB%E5%9E%8B%3A%3A%E5%A5%91%E7%BA%A6%5D%5D%7C%3F%E5%90%8D%E7%A7%B0%7C%3F%E5%A5%91%E7%BA%A6%E7%B1%BB%E5%9E%8B%7C%3F%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%7C%3F%E6%B4%BB%E5%8A%A8%E7%BB%93%E6%9D%9F%7C%3F%E6%8E%A8%E8%8D%90%E9%A3%8E%E6%A0%BC&origin=*"
+      },
+      {
+        "label": "Bwiki 表格（停更）",
+        "value": "https://wiki.biligame.com/pengpeng/api.php?action=parse&page=%E5%A5%91%E7%BA%A6%E4%B8%80%E8%A7%88&prop=text&format=json&formatversion=2"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Bwiki 公告（不可靠）",
+        "value": "https://wiki.biligame.com/pengpeng/api.php?action=query&generator=allpages&gapprefix=%E5%85%AC%E5%91%8A%2F&gaplimit=100&format=json&formatversion=2"
+      }
+    ]
+  },
+  {
+    "id": "cytq",
+    "name": "炽焰天穹",
+    "source": "官网公告",
+    "eventSource": "官网公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "browndust2",
+    "name": "棕色尘埃2·国际服",
+    "source": "bannerhistory.app（英文）",
+    "eventSource": "",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "reso",
+    "name": "雷索纳斯",
+    "source": "Bwiki 活动日历",
+    "eventSource": "",
+    "altSources": [
+      {
+        "label": "官网公告（停更）",
+        "value": "https://soli-reso.com/"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "Bwiki 活动日历（停更）",
+        "value": "https://wiki.biligame.com/resonance/index.php?title=活动日历&action=raw"
+      },
+      {
+        "label": "官网公告（停更）",
+        "value": "https://soli-reso.com/"
+      }
+    ]
+  },
+  {
+    "id": "stellasora",
+    "name": "星塔旅人",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [],
+    "eventAltSources": [
+      {
+        "label": "Bwiki 首页活动日历（不可靠）",
+        "value": "https://wiki.biligame.com/stellasora/api.php?action=parse&page=首页&prop=text&format=json&formatversion=2"
+      }
+    ]
+  },
+  {
+    "id": "gf2",
+    "name": "少女前线2：追放",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "r1999",
+    "name": "重返未来：1999",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [
+      {
+        "label": "官网公告+小米",
+        "value": "https://re.bluepoch.com/activity/official/websites/information/query"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "官网公告",
+        "value": "https://re.bluepoch.com/activity/official/websites/information/query"
+      }
+    ]
+  },
+  {
+    "id": "gachaparty",
+    "name": "盲盒派对",
+    "source": "Bwiki 近期盲盒扭蛋",
+    "eventSource": "Bwiki 近期活动",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "ddlezj",
+    "name": "嘟嘟脸恶作剧",
+    "source": "",
+    "eventSource": "TapTap",
+    "altSources": [
+      {
+        "label": "TapTap（不可靠）",
+        "value": "https://www.taptap.cn/webapiv2/feed/v7/by-group?X-UA=V%3D1%26PN%3DWebApp%26LANG%3Dzh_CN%26VN_CODE%3D100000000%26LOC%3DCN%26PLT%3DPC%26DS%3DAndroid%26UID%3D%26OS%3DWindows%26OSV%3D10%26DT%3DPC&type=official&group_id=957044&limit=10&sort=created&from=0"
+      },
+      {
+        "label": "B站官方公告（停更）",
+        "value": "https://api.biligame.com/news/list?gameExtensionId=1282&positionId=2&typeId=1&pageNum=1&pageSize=50"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "B站官方公告（停更）",
+        "value": "https://api.biligame.com/news/list?gameExtensionId=1282&positionId=2&typeId=1&pageNum=1&pageSize=50"
+      }
+    ]
+  }
+]
