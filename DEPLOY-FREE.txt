@@ -1,9 +1,11 @@
-二游日历 · 免费长期部署准备
-2026-12-03
+二游日历 · 免费长期部署
+2026-12-04
 
 当前状态
-部署代码、数据库结构、抓取任务和本地验证已准备；尚未创建 Cloudflare 数据库或 Worker
-本地通过不等于公网可达或 iPhone 已订阅，最终以手机实测为准
+Cloudflare Worker、D1 数据库、创建与同步密钥、GitHub 定时任务均已配置
+设置页：https://gacha-calendar-subscription.reyanna0o0.workers.dev/settings/
+已经完成真实云端抓取、HTTPS 读取日历、设置页保存及固定链接检查
+iPhone 订阅和客户端自动刷新仍需手机实测，不能用公网接口验证替代
 
 选用方案
 Cloudflare Workers：固定 HTTPS 日历地址及设置页
@@ -28,7 +30,7 @@ GitHub 公开源码仓库的标准托管 runner 免费；私有仓库有每月�
 1. Cloudflare 免费账号，完成邮箱验证；注册密码和协议由用户本人处理
 2. 独立公开服务源码仓库，用于公开仓库 Actions
    只公开部署源码；订阅选择、只读链接、管理码、创建码、刷新密钥及数据库不提交
-3. Cloudflare 登录授权，以及创建 D1/Worker 的具体部署确认
+3. Cloudflare 登录授权；部署前核对目标账号及 D1/Worker 名称
 不需要先购买域名，不需要把账号密码发送到聊天中
 
 可部署文件
@@ -37,13 +39,14 @@ GitHub 公开源码仓库的标准托管 runner 免费；私有仓库有每月�
 不包含 .data/、.env、.dev.vars、node_modules、Evidence/、本机地址记录或用户订阅数据
 cloudflare/wrangler.jsonc 的 database_id 是占位值；正式部署前必须替换为新建 D1 ID
 
-上线步骤（须登录账号后执行，本文并不表示这些步骤已完成）
+新账号部署步骤（已有部署不必重新创建数据库）
 在独立服务仓库根目录：
   npm ci
   npm run build:cloudflare
-  npx wrangler login
+  npx wrangler login --device --browser=false --use-keyring --scopes account:read user:read workers:write workers_scripts:write d1:write
   npx wrangler d1 create gacha-calendar-subscriptions
 将返回 ID 写入 cloudflare/wrangler.jsonc，保持 binding 为 DB
+本仓库的实际账号配置可另存为已忽略的 cloudflare/wrangler.local.json；以下所有 --config 路径相应替换，避免将账号配置写回公共模板
   npx wrangler d1 migrations apply DB --remote --config cloudflare/wrangler.jsonc
 
 生成两个独立的 32 字节随机密钥，分别保存到密码管理器
@@ -53,6 +56,11 @@ cloudflare/wrangler.jsonc 的 database_id 是占位值；正式部署前必须�
   npx wrangler secret put SYNC_KEY --config cloudflare/wrangler.jsonc
 如平台在首次设置 secret 时要求创建 Worker，应先核对 Worker 名称再继续
   npx wrangler deploy --config cloudflare/wrangler.jsonc
+
+macOS 登录使用系统钥匙串保护凭据；设备授权不依赖 localhost 回调端口
+在终端给出的有效期内进入 Cloudflare 官方验证页，输入设备码并核对权限
+workers:write 不能替代独立的 workers_scripts:write：部署版本接口需要后者
+本方案不申请 billing:write，也不通过默认全量权限登录
 
 保存部署返回的长期 HTTPS 地址，例如 https://gacha-calendar-subscription.<账户子域>.workers.dev
 可以将该地址写入 vars.PUBLIC_URL 后再部署，避免以后经不同域名访问生成不同入口
@@ -91,6 +99,15 @@ D1 免费 Time Travel 默认开启，当前恢复窗口 7 天，可在平台选�
 不要删除 D1 或更改 Worker 名称来更新代码
 当前本机 JSON 订阅不会自动迁移到 D1；首次上线将创建新的公网订阅
 本机关注列表保留，不因准备部署而覆盖或删除
+
+本项目部署记录
+实际账号配置：cloudflare/wrangler.local.json（Git 忽略）
+Worker 创建码和刷新密钥：.data/cloudflare-secrets.json（私有文件，权限 600）
+个人管理码与只读地址：.data/公网订阅管理码.txt（私有文件，权限 600）
+GitHub 仓库：https://github.com/Reyanna0o0/gacha-calendar-subscription
+维护代码后用实际配置部署，不要把公共模板中的占位数据库 ID 用于更新现有服务
+若新 workers.dev 地址刚注册时出现 TLS 握手错误，先确认后台 Production URL 已启用，等待几分钟后复测；持续失败应检查平台状态与网络，不关闭 TLS 校验
+本次上线在新域名启用数分钟后通过浏览器、Node 和 GitHub Actions 的正常 HTTPS 访问
 
 验证与工具
   npm test
