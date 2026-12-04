@@ -2,10 +2,14 @@
 2026-12-04 · Cloudflare 免费服务已部署，未提交商店、未另开前端 PR
 
 公网入口
-https://gacha-calendar-subscription.reyanna0o0.workers.dev/settings/
-HTTPS 设置页、线上保存、真实来源抓取、ICS 200 和 ETag 304 已验证
-用户已在 iPhone 确认首次订阅成功并显示日程；该次验证需开启既有代理后访问 workers.dev
-直连可达性和后续后台自动刷新尚未通过验证；来源抓取成功率须单独看设置页状态
+https://gacha-calendar-direct.pages.dev/settings/
+Pages 正式入口与原 Worker 共用 D1；原有关注设置、订阅令牌及日程保持一致
+新入口的真实 ICS 200、HEAD 200、ETag 304、HTTPS 跳转和原入口内容一致性已验证
+用户已确认 Pages 检测页在 iPhone 关闭代理时，Wi-Fi 和蜂窝网络均可连接
+用户随后确认：关闭代理后，Pages 实际订阅成功并显示日程；取消一个游戏后，苹果日历下拉刷新也成功移除对应日程
+原 workers.dev 订阅及手动刷新已获 iPhone 确认，但需要代理；后台自动刷新尚未验证
+改用 Pages 需在苹果日历中更换一次订阅地址，之后修改关注列表仍沿用同一链接
+来源抓取成功率须单独看设置页状态
 本机测试订阅不会自动变成公网订阅，首次上线需要在服务端另行创建
 
 2026-12-03 本机预览修正
@@ -16,8 +20,9 @@ HTTPS 设置页、线上保存、真实来源抓取、ICS 200 和 ETag 304 已�
 
 长期部署
 免费方案的代码与部署步骤见 DEPLOY-FREE.txt
-Cloudflare Workers + D1 提供订阅接口与持久存储，GitHub Actions 每小时抓取来源
-Cloudflare Worker、D1 数据库及 GitHub Actions 已配置并完成一次真实云端抓取
+Cloudflare Pages 提供面向手机的设置页及订阅接口，与原 Worker 共用 D1 持久存储
+GitHub Actions 每小时第 17 分钟抓取来源，继续通过原 Worker 写入同一份 D1
+两种入口复用同一份服务代码，不复制用户数据库；Pages 不开放后台抓取接口
 源码与实际账户配置分离；数据库、密钥、个人订阅链接和管理码均不在 Git 仓库内
 本机 Node 模式仍可独立运行，以下既有说明主要针对 Node 模式
 
@@ -112,6 +117,8 @@ GET /preview/：共用组件开发预览，无账号体系
   node --test test/*.test.mjs
   node tools/probe-live.mjs
   npm ci
+  npm run build:pages
+  npm run test:pages
   node tools/sync-clients.mjs
   HEADED=1 node tools/test-browser.mjs
 浏览器检查需要 Playwright 对应 Chromium（npx playwright-core install chromium）
@@ -123,11 +130,13 @@ DSH 在默认时区与 UTC 各 7803 项通过，原有域名守卫 11 项通过
 浏览器报告覆盖真实扩展设置页与 DSH 隔离设置页之间的创建、绑定和更新
 线上抽查 FGO 与夜幕之下：4 次来源请求均 HTTP 200，生成 12 条日程
 夜幕之下仍标记卡池未配置；未对全 63 条目做服务端实网验收
-2026-12-02 的检查没有包含 iPhone；2026-12-04 用户已确认扫码订阅并看到日程，自动刷新仍未验证
+Pages 的真实本地运行时与隔离 D1 通过 7 项检查，覆盖设置读取保存、固定链接、缓存更新和权限校验
+2026-12-02 的检查没有包含 iPhone；2026-12-04 原 Worker 订阅和手动刷新获手机确认，需代理
+同日 Pages 检测页获手机 Wi-Fi 与蜂窝直连确认；随后实际订阅和取消游戏后的手动刷新也获免代理确认
 当前截图使用明确标记的测试夹具；真实抓取证据另存 server-live.json / .ics
 详情见 Evidence/；复现后报告会更新，旧截图不应当作新代码的验收结果
 
 后续验收
-接着验证：可直连的服务入口、苹果日历后台刷新、服务器改期与删减后客户端更新、
+接着验证：苹果日历后台刷新、服务器活动改期后客户端更新、
 设备时区、来源失败时的旧数据，以及实际 DSH 宿主联网
 本次没有发布 npm、商店更新、GitHub Release 或向上游提交这批新功能

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "gacha-calendar-direct",
+  "pages_build_output_dir": "../pages-dist",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{"binding": "DB", "database_name": "gacha-calendar-subscriptions", "database_id": "00000000-0000-0000-0000-000000000000"}],
+  "vars": {"PUBLIC_URL": "https://your-project.pages.dev", "ALLOWED_ORIGINS": ""}
+}

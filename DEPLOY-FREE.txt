@@ -3,21 +3,27 @@
 
 当前状态
 Cloudflare Worker、D1 数据库、创建与同步密钥、GitHub 定时任务均已配置
-设置页：https://gacha-calendar-subscription.reyanna0o0.workers.dev/settings/
-已经完成真实云端抓取、HTTPS 读取日历、设置页保存及固定链接检查
-用户已在 iPhone 开启既有代理后确认订阅成功并显示日程
-该设备当次直连无法打开设置页；后台自动刷新仍未验证，不能用公网接口验证替代
+设置页：https://gacha-calendar-direct.pages.dev/settings/
+Pages 正式入口已部署，与现有 Worker 绑定同一份 D1；原有设置与日程没有迁移或重建
+用户已确认 Pages 检测页在关闭代理的 iPhone 上，Wi-Fi 与蜂窝网络都能连接
+正式接口的新旧 ICS 内容一致、HEAD 200、ETag 304、HTTPS 跳转、预览地址 404 均已验证
+用户随后确认 Pages 实际订阅成功并显示日程；取消一个游戏后下拉刷新成功移除对应日程，两步均关闭代理
+后台自动刷新仍未验证，不能用手动刷新结果代替
+原 workers.dev 入口曾在 iPhone 上确认订阅及手动刷新成功，但需要开启既有代理
 
 选用方案
-Cloudflare Workers：固定 HTTPS 日历地址及设置页
+Cloudflare Pages：面向手机的固定 HTTPS 日历地址及设置页
+Cloudflare Workers：保留原订阅入口，接收 GitHub Actions 的抓取结果
 Cloudflare D1：订阅设置、管理密钥哈希、日程事实和更新时间
 GitHub Actions：每小时第 17 分钟运行一次 Node core，只抓有人订阅的来源组合
 DSH 和浏览器扩展继续调用同一套管理 API；也可直接打开服务的 /settings/ 设置
-不需要购买 VPS 或域名，先使用账户分配的 workers.dev 地址
-Worker 名称和账户子域一旦开始正式订阅就保持不变，防止链接失效
+不需要购买 VPS 或域名，手机使用固定的 pages.dev 地址
+Pages 项目名称及 PUBLIC_URL 一旦开始正式订阅就保持不变，防止链接失效
+免费域名可达性以用户的设备和网络实测为准，不承诺所有地区、运营商或未来始终可达
 
 费用边界与维护
 Cloudflare 免费 Workers 当前 10 万请求/日、每请求 10 ms CPU；D1 免费 500 万行读取/日、10 万行写入/日、单库 500 MB
+Pages Functions 与同账户的 Workers 共用免费请求额度，不是额外再给 10 万请求
 这些是额度，不是保证永远免费或无限服务。超限、平台规则变化、源站限制和网络可达性均需处理
 重抓和解析放在 Node Actions 中，以减少 Worker CPU 消耗；大订阅的云端 CPU 仍须上线测量
 GitHub 公开源码仓库的标准托管 runner 免费；私有仓库有每月额度，不能据此承诺全天免费运行
@@ -71,10 +77,41 @@ workers:write 不能替代独立的 workers_scripts:write：部署版本接口�
 不能把整个服务放在需要交互登录的 Access 页面后面，否则苹果日历读不到 ICS
 日历读取通过随机只读令牌；管理 API 另用 Bearer 管理令牌
 
+增加 Pages 直连入口（复用上述 Worker 和数据库）
+先保留原 Worker 作为 Actions 接收端；不需要新建数据库或重新应用迁移
+  npm run build:pages
+  npm run test:pages
+如果当前授权缺少 Pages 部署权限，重新使用设备授权，保留原有权限并补充 pages:write：
+  npx wrangler login --device --browser=false --use-keyring --scopes account:read user:read workers:write workers_scripts:write d1:write pages:write
+创建 .data/pages-deploy/ 并复制 cloudflare/pages/wrangler.jsonc 模板到该目录
+私有副本中设置 pages_build_output_dir 为 ../../cloudflare/pages-dist
+把 DB 的 database_id 改成现有 D1 ID；PUBLIC_URL 改成 https://<项目名称>.pages.dev
+Pages 配置不支持 account_id 字段；通过 CLOUDFLARE_ACCOUNT_ID 环境变量指定账号
+Pages 命令不支持自定义 --config 路径，后续命令在 .data/pages-deploy/ 中执行：
+  node ../../node_modules/wrangler/bin/wrangler.js pages project create <项目名称> --production-branch main --force
+  node ../../node_modules/wrangler/bin/wrangler.js pages secret put CREATE_KEY --project-name <项目名称>
+  node ../../node_modules/wrangler/bin/wrangler.js pages deploy --project-name <项目名称> --branch main
+Wrangler 4.170.0 的 project create 默认引导到 Workers；此处 --force 明确创建 Pages 项目
+已有 Pages 项目只需更新配置、构建并 deploy，不要重复创建
+Pages 的 CREATE_KEY 使用现有创建码；无需设置 SYNC_KEY，/internal/ 路径统一返回 404
+新入口直接调用共享服务代码；生成目录只含打包后的程序及设置资源，私有配置不会上传
+部署专属预览域名返回 404；请使用 PUBLIC_URL 对应的固定生产域名
+线上至少核验：原订阅可读取、ICS 与原入口一致、HEAD/304、预览域名拒绝访问
+
+已有手机订阅切换到 Pages
+原链接继续有效；新旧入口读取同一份订阅，修改任一入口的设置都会生效
+将本机管理绑定中的 server 改为 Pages 源地址，保留 v、id、editToken，再编码为 base64url 管理码
+管理码属于私有凭据，只通过新设置页的“在另一端绑定已有订阅”输入，不放在地址栏或公开源码中
+新设置页会生成 Pages 日历地址；iPhone 需添加一次新订阅
+确认新订阅有效后，在苹果日历中取消旧的 workers.dev 订阅以免重复显示
+不要点击网页的“删除线上订阅”：它会删除共用的 D1 记录，使两个域名的链接都失效
+后续调整游戏无需再次更换链接；苹果日历的自动刷新时间仍由系统决定
+
 GitHub Actions 配置
 将 deployment-package/ 内容放入用户已确认的独立公开仓库，使用默认分支
 未设置 SUBSCRIPTION_URL 时工作流会跳过，不进行无配置抓取
-仓库 Actions variable：SUBSCRIPTION_URL = 上面的 HTTPS 源地址，不带 /settings/ 路径
+仓库 Actions variable：SUBSCRIPTION_URL = 原 Worker 的 HTTPS 源地址，不带 /settings/ 路径
+增加 Pages 后也保留该变量为 workers.dev；Pages 不接收后台抓取结果
 仓库 Actions secret：SUBSCRIPTION_SYNC_KEY = 与 Cloudflare SYNC_KEY 相同的刷新密钥
 Actions 不持有 Cloudflare 管理 API token，也不持有用户订阅管理密钥
 任务从受刷新密钥保护的接口取“需要抓取的来源组合”，上传共享日程事实
@@ -84,7 +121,7 @@ Actions 不持有 Cloudflare 管理 API token，也不持有用户订阅管理�
 本机 127.0.0.1 模式始终不显示二维码
 
 上线验收
-1. 从手机蜂窝网络与常用 Wi-Fi 分别打开设置页；workers.dev 在用户网络上的可达性尚未验证
+1. 关闭手机代理，从蜂窝网络与常用 Wi-Fi 分别打开 Pages 设置页；已通过检测页不等于订阅通过
 2. 健康接口返回正常不代表来源成功，检查设置页每个游戏来源和更新时间
 3. 首次抓取完成后从 iPhone 扫码订阅，确认活动标题、起止时间、游戏名
 4. 改关注列表、再读同一 ICS 地址，确认服务内容更新；随后记录苹果日历实际刷新结果
@@ -105,6 +142,8 @@ D1 免费 Time Travel 默认开启，当前恢复窗口 7 天，可在平台选�
 实际账号配置：cloudflare/wrangler.local.json（Git 忽略）
 Worker 创建码和刷新密钥：.data/cloudflare-secrets.json（私有文件，权限 600）
 个人管理码与只读地址：.data/公网订阅管理码.txt（私有文件，权限 600）
+Pages 实际配置：.data/pages-deploy/wrangler.jsonc（Git 忽略）
+Pages 管理码与只读地址：.data/Pages直连订阅管理码.txt（私有文件，权限 600）
 GitHub 仓库：https://github.com/Reyanna0o0/gacha-calendar-subscription
 维护代码后用实际配置部署，不要把公共模板中的占位数据库 ID 用于更新现有服务
 若新 workers.dev 地址刚注册时出现 TLS 握手错误，先确认后台 Production URL 已启用，等待几分钟后复测；持续失败应检查平台状态与网络，不关闭 TLS 校验
@@ -114,8 +153,11 @@ GitHub 仓库：https://github.com/Reyanna0o0/gacha-calendar-subscription
   npm test
   npm run build:cloudflare
   npm run test:cloudflare
+  npm run build:pages
+  npm run test:pages
   npx wrangler deploy --dry-run --config cloudflare/wrangler.jsonc
 test:cloudflare 使用本地 Workers 真实运行时和 D1，本地临时数据库；源数据为明确测试夹具
+test:pages 使用本地 Pages 真实运行时和隔离 D1；验证保存后同一链接返回新内容
 不会连接生产 Cloudflare 数据库，不会上传或发布到公网
 Node 自建模式仍保留；NODE_ENV=production 时强制 HTTPS 源地址、绝对 DATA_FILE 路径及至少 32 字符创建码
 
@@ -127,3 +169,9 @@ https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
 https://developers.cloudflare.com/d1/reference/time-travel/
 https://docs.github.com/en/actions/concepts/billing-and-usage
 https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
+
+Pages 依据（2026-12-04 核对）
+https://developers.cloudflare.com/pages/functions/advanced-mode/
+https://developers.cloudflare.com/pages/functions/bindings/
+https://developers.cloudflare.com/pages/functions/pricing/
+https://developers.cloudflare.com/pages/functions/wrangler-configuration/

@@ -11,6 +11,8 @@
     "test": "node --test test/*.test.mjs",
     "sync": "node tools/sync-clients.mjs",
     "build:cloudflare": "node tools/build-cloudflare.mjs",
+    "build:pages": "node tools/build-pages.mjs",
+    "test:pages": "node tools/test-pages.mjs",
     "test:cloudflare": "node tools/test-cloudflare.mjs",
     "refresh:cloudflare": "node tools/refresh-cloudflare.mjs",
     "package:deployment": "node tools/prepare-deployment.mjs"
@@ -19,6 +21,7 @@
     "qrcode-generator": "1.4.4"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright-core": "1.58.2",
     "wrangler": "4.170.0"
   }

@@ -8,5 +8,6 @@ cloudflare/.dev.vars
 .wrangler/
 cloudflare/.wrangler/
 cloudflare/wrangler.local.json
+cloudflare/pages-dist/
 deployment-package/
 Evidence/

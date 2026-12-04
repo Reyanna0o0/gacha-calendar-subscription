@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 const root=process.cwd(),destination=path.join(root,'deployment-package');
-const files=['package.json','package-lock.json','.gitignore','README.txt','DEPLOY-FREE.txt','THIRD-PARTY.txt','cloudflare/worker.mjs','cloudflare/catalog.json','cloudflare/wrangler.jsonc'];
+const files=['package.json','package-lock.json','.gitignore','README.txt','DEPLOY-FREE.txt','THIRD-PARTY.txt','cloudflare/worker.mjs','cloudflare/catalog.json','cloudflare/wrangler.jsonc','cloudflare/pages/entry.mjs','cloudflare/pages/wrangler.jsonc'];
 const directories=['src','client','vendor','test','tools','.github/workflows','cloudflare/migrations','cloudflare/public'];
 for(const directory of directories)for(const entry of fs.readdirSync(directory,{recursive:true,withFileTypes:true}))if(entry.isFile())files.push(path.relative(root,path.join(entry.parentPath,entry.name)));
 const unique=[...new Set(files)].sort();
