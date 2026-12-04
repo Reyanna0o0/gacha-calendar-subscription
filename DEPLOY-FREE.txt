@@ -5,7 +5,8 @@
 Cloudflare Worker、D1 数据库、创建与同步密钥、GitHub 定时任务均已配置
 设置页：https://gacha-calendar-subscription.reyanna0o0.workers.dev/settings/
 已经完成真实云端抓取、HTTPS 读取日历、设置页保存及固定链接检查
-iPhone 订阅和客户端自动刷新仍需手机实测，不能用公网接口验证替代
+用户已在 iPhone 开启既有代理后确认订阅成功并显示日程
+该设备当次直连无法打开设置页；后台自动刷新仍未验证，不能用公网接口验证替代
 
 选用方案
 Cloudflare Workers：固定 HTTPS 日历地址及设置页
