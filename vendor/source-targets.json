@@ -1,0 +1,261 @@
+{
+  "commit": "074ad9bd469d699005a125acbe645356429974d8",
+  "targets": [
+    {
+      "host": "act-api-takumi-static.mihoyo.com",
+      "url": "https://act-api-takumi-static.mihoyo.com/content_v2_user/app/b9d5f96cd69047eb/getContentList?iChanId=696&iPageSize=30&iPage=1&sLangKey=zh-cn"
+    },
+    {
+      "host": "aki-gm-resources-back.aki-game.com",
+      "url": "https://aki-gm-resources-back.aki-game.com/gamenotice/G152/76402e5b20be2c39f095a152090afddc/entrypoint.json"
+    },
+    {
+      "host": "api-cdn.gamekee.com",
+      "url": "https://api-cdn.gamekee.com/wiki2.0/pro/829/content/609133.json"
+    },
+    {
+      "host": "api-grp-rgn1.jimi-global.com",
+      "url": "https://api-grp-rgn1.jimi-global.com/announce/web/announcement/getdetail?id=841385703681167360"
+    },
+    {
+      "host": "api-grp.manjuu.com",
+      "url": "https://api-grp.manjuu.com/announce/web/announcement/getdetail?id=881671098423447552"
+    },
+    {
+      "host": "api-takumi-static.mihoyo.com",
+      "url": "https://api-takumi-static.mihoyo.com/content_v2_user/app/1963de8dc19e461c/getContentList?iPage=1&iPageSize=200&sLangKey=zh-cn&isPreview=0&iChanId=257"
+    },
+    {
+      "host": "api-web.bluearchive.jp",
+      "url": "https://api-web.bluearchive.jp/api/news/list?pageIndex=1&pageNum=30"
+    },
+    {
+      "host": "api.atlasacademy.io",
+      "url": "https://api.atlasacademy.io/basic/JP/event/search?ongoing=true"
+    },
+    {
+      "host": "api.biligame.com",
+      "url": "https://api.biligame.com/news/17825"
+    },
+    {
+      "host": "api.umapyoi.net",
+      "url": "https://api.umapyoi.net/api/v1/gacha"
+    },
+    {
+      "host": "bang-dream-on.bushimo.jp",
+      "url": "https://bang-dream-on.bushimo.jp/wp-json/wp/v2/posts?per_page=20&page=1"
+    },
+    {
+      "host": "bannerhistory.app",
+      "url": "https://bannerhistory.app/en/bd2-pickup-history"
+    },
+    {
+      "host": "bbs-api.miyoushe.com",
+      "url": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=1&type=1&page_size=20"
+    },
+    {
+      "host": "bekr66d8pd-833ej8ymdl32y5zpbknx.microcms.io",
+      "url": "https://bekr66d8pd-833ej8ymdl32y5zpbknx.microcms.io/api/v1/news/14116419"
+    },
+    {
+      "host": "bestdori.com",
+      "url": "https://bestdori.com/api/events/all.5.json"
+    },
+    {
+      "host": "bluearchive-cn.com",
+      "url": "https://bluearchive-cn.com/api/news/list?pageIndex=1&pageNum=30&type="
+    },
+    {
+      "host": "end.canmoe.com",
+      "url": "https://end.canmoe.com/zh-CN/banner-calendar"
+    },
+    {
+      "host": "endfield.wiki.gg",
+      "url": "https://endfield.wiki.gg/api.php?action=parse&page=Headhunting%2FBanners&prop=text&format=json&formatversion=2"
+    },
+    {
+      "host": "fgo.wiki",
+      "url": "https://fgo.wiki/api.php?action=ask&format=json&origin=*&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B4%BB%E5%8A%A8%5D%5D%5B%5B%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%3A%3A%3E2026%2F09%2F15%5D%5D%7C%3F%E4%B8%AD%E6%96%87%E5%90%8D%E7%A7%B0%7C%3F%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7C%3F%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7C%3F%E7%B1%BB%E5%9E%8B%7C%3F%E5%9B%BD%E6%9C%8D%7C%3F%E6%97%A5%E6%9C%8D%7Climit%3D30"
+    },
+    {
+      "host": "forum.nexon.com",
+      "url": "https://forum.nexon.com/api/v1/board/3352/threads?alias=bluearchiveTW&countryCode=KR&pageNo=1&paginationType=PAGING&pageSize=30&blockSize=5&hideType=WEB"
+    },
+    {
+      "host": "fz.wiki",
+      "url": "https://fz.wiki/wiki/%E5%8D%A1%E6%B1%A0"
+    },
+    {
+      "host": "gachatracker.app",
+      "url": "https://gachatracker.app/games/endfield/banners/"
+    },
+    {
+      "host": "game8.co",
+      "url": "https://game8.co/games/Arknights-Endfield/archives/535443"
+    },
+    {
+      "host": "gametora.com",
+      "url": "https://gametora.com/data/manifests/umamusume.json"
+    },
+    {
+      "host": "gbf-wiki.com",
+      "url": "https://gbf-wiki.com/?%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%2F%E9%96%8B%E5%82%AC%E4%BA%88%E5%AE%9A%E3%83%BB%E9%96%8B%E5%82%AC%E4%B8%AD"
+    },
+    {
+      "host": "gf2-web-preregister-api.sunborngame.com",
+      "url": "https://gf2-web-preregister-api.sunborngame.com/website/news/2128"
+    },
+    {
+      "host": "gh-proxy.com",
+      "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Sekai-World/sekai-master-db-cn-diff/main/events.json"
+    },
+    {
+      "host": "granbluefantasy.com",
+      "url": "https://granbluefantasy.com/rcms-api/1/news?cnt=20&pageID=1&_lang=ja"
+    },
+    {
+      "host": "hlr.163.com",
+      "url": "https://hlr.163.com/news/official/"
+    },
+    {
+      "host": "ht.wanmei.com",
+      "url": "https://ht.wanmei.com/news/gamenews/20260915/264156.html"
+    },
+    {
+      "host": "infinitynikki.nuanpaper.com",
+      "url": "https://infinitynikki.nuanpaper.com/api/news"
+    },
+    {
+      "host": "l1-all-plat-server.manjuu.com",
+      "url": "https://l1-all-plat-server.manjuu.com/announce/html/cn/activity/1795441890341/913221424087437312_b218e089.html"
+    },
+    {
+      "host": "l1-prod-plat-server-rgn1.jimi-global.com",
+      "url": "https://l1-prod-plat-server-rgn1.jimi-global.com/announce/html/rgn1/activity/1795077688669/911692869390176256_45854b58.html"
+    },
+    {
+      "host": "l11-web-api.biligames.com",
+      "url": "https://l11-web-api.biligames.com/game/news/detail?game_base_id=118241&news_id=9001&lang=zh-tw"
+    },
+    {
+      "host": "l11-web-api.komoejoy.com",
+      "url": "https://l11-web-api.komoejoy.com/game/website/content/107075/2/list?pageNum=1&pageSize=20&region=3"
+    },
+    {
+      "host": "le3-prod-bili-gs-fever.bilibiligame.net",
+      "url": "https://le3-prod-bili-gs-fever.bilibiligame.net/web/announcement/1179?phoneType=4"
+    },
+    {
+      "host": "m.cafe.daum.net",
+      "url": "https://m.cafe.daum.net/umamusume-kor/Z4os"
+    },
+    {
+      "host": "media-cdn-zspms.kurogame.com",
+      "url": "https://media-cdn-zspms.kurogame.com/pnswebsite/website2.0/json/G144/ArticleMenu.json"
+    },
+    {
+      "host": "melonpapapapa-n.com",
+      "url": "https://melonpapapapa-n.com/imas_cgss_202611/"
+    },
+    {
+      "host": "nikki4.papegames.cn",
+      "url": "https://nikki4.papegames.cn/"
+    },
+    {
+      "host": "notice.sl916.com",
+      "url": "https://notice.sl916.com/noticecp/client/query?gameId=50001&channelId=100&subChannelId=1009&serverType=4"
+    },
+    {
+      "host": "p5x.wanmei.com",
+      "url": "https://p5x.wanmei.com/news/gamenews/20260924/264338.html"
+    },
+    {
+      "host": "promilia.wiki",
+      "url": "https://promilia.wiki/events"
+    },
+    {
+      "host": "prts.wiki",
+      "url": "https://prts.wiki/api.php?action=ask&format=json&query=%5B%5B%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%3A%3A%2B%5D%5D%7C%3F%E6%B4%BB%E5%8A%A8%E7%B1%BB%E5%9E%8B%7C%3F%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7C%3F%E6%B4%BB%E5%8A%A8%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7C%3F%E5%85%91%E6%8D%A2%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7Csort%3D%E6%B4%BB%E5%8A%A8%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7Corder%3Ddesc%7Climit%3D30"
+    },
+    {
+      "host": "re.bluepoch.com",
+      "url": "https://re.bluepoch.com/activity/official/websites/information/query"
+    },
+    {
+      "host": "sekai-world.github.io",
+      "url": "https://sekai-world.github.io/sekai-master-db-cn-diff/events.json"
+    },
+    {
+      "host": "soli-reso.com",
+      "url": "https://soli-reso.com/"
+    },
+    {
+      "host": "spica.wiki",
+      "url": "https://spica.wiki/ournotes/data/d-67318986e4.json"
+    },
+    {
+      "host": "stellasora.yostar.cn",
+      "url": "https://stellasora.yostar.cn/api/resource/news-type"
+    },
+    {
+      "host": "umamusume.com",
+      "url": "https://umamusume.com/api/ajax/pr_info_detail?format=json"
+    },
+    {
+      "host": "umamusume.jp",
+      "url": "https://umamusume.jp/api/ajax/pr_info_detail?format=json&announce_id=3468"
+    },
+    {
+      "host": "web-news.hypergryph.com",
+      "url": "https://web-news.hypergryph.com/api/bulletin?lang=zh-cn&code=arknights&page=1&pageSize=30"
+    },
+    {
+      "host": "webapi.browndust2.com",
+      "url": "https://webapi.browndust2.com/api/notices/01M7HG6T82PXGSMCHAMAJZ1TRN?locale=en-us"
+    },
+    {
+      "host": "wiki.biligame.com",
+      "url": "https://wiki.biligame.com/bjhl/api.php?action=ask&format=json&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B4%BB%E5%8A%A8%5D%5D%5B%5B%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%3A%3A%2B%5D%5D%7C%3F%E5%BC%80%E5%A7%8B%E6%97%B6%E9%97%B4%7C%3F%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%7C%3F%E6%B4%BB%E5%8A%A8%E5%90%8D%E7%A7%B0%7C%3F%E6%B4%BB%E5%8A%A8%E7%B1%BB%E5%9E%8B%7Climit%3D500"
+    },
+    {
+      "host": "wikiwiki.jp",
+      "url": "https://wikiwiki.jp/kancolle/%E6%9C%9F%E9%96%93%E9%99%90%E5%AE%9A%E5%87%BA%E6%92%83"
+    },
+    {
+      "host": "wqmt.aisnogames.com",
+      "url": "https://wqmt.aisnogames.com/api/news"
+    },
+    {
+      "host": "www.azurlane.jp",
+      "url": "https://www.azurlane.jp/api/news/list?index=1&size=10"
+    },
+    {
+      "host": "www.benghuai.com",
+      "url": "https://www.benghuai.com/news/getNotice"
+    },
+    {
+      "host": "www.gamekee.com",
+      "url": "https://www.gamekee.com/ba/huodong/15"
+    },
+    {
+      "host": "www.ldshop.gg",
+      "url": "https://www.ldshop.gg/tw/blog/nte/neverness-to-everness-banner.html"
+    },
+    {
+      "host": "www.princessconnect.so-net.tw",
+      "url": "https://www.princessconnect.so-net.tw/news/newsDetail/4106"
+    },
+    {
+      "host": "www.taptap.cn",
+      "url": "https://www.taptap.cn/app/173797/topic?type=official"
+    },
+    {
+      "host": "yh.wanmei.com",
+      "url": "https://yh.wanmei.com/news/gamebroad/"
+    },
+    {
+      "host": "yys.163.com",
+      "url": "https://yys.163.com/news/update/20261027/23024_1317870.html"
+    }
+  ]
+}

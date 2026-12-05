@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate source contracts and failure isolation
+        run: node --test test/source-contract.test.mjs test/source-health.test.mjs
       - name: Install image text reader
         uses: actions/setup-python@v5
         with:
@@ -45,6 +47,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: image-text-evidence
-          path: .data/image-text/*.json
+          path: |
+            .data/image-text/*.json
+            .data/source-health.json
           if-no-files-found: ignore
           retention-days: 14

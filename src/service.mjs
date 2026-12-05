@@ -7,6 +7,7 @@ import { openStore } from './store.mjs';
 import { transport as liveTransport } from './transport.mjs';
 import { reconcile, renderCalendar, calendarEvents, itemView } from './calendar.mjs';
 import { createImageTextReader } from './image-text.mjs';
+import { sourceHealth } from './source-health.mjs';
 const defaultTransport={...liveTransport,readImageText:createImageTextReader()};
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -58,13 +59,7 @@ export async function createService({ filename, publicURL, createKey, allowedOri
           if (!record) throw new Error('核心未返回该游戏');
           profile.items=reconcile(profile.items,record,byID.get(choice.id),at);
           profile.cache={lastData:settings.lastData,lastRefresh:settings.lastRefresh,lastSource:settings.lastSource};
-          const issues=[['卡池','gacha'],['活动','event']].map(([name,side])=>record[side+'Fail'] ? `${name}：${record[side+'Fail'].kind==='down' ? '抓取失败' : '未匹配'}` : '').filter(Boolean);
-          const game=byID.get(choice.id);
-          if(!game.source && !choice.gachaSource) issues.push('卡池未配置');
-          if(!game.eventSource && !choice.eventSource) issues.push('活动未配置');
-          if(diagnostics.some(x=>['image-text-unverified','image-text-partial'].includes(x.code)))issues.push('部分图片信息不明确，已跳过');
-          if(diagnostics.some(x=>['image-text-unavailable','image-text-failed'].includes(x.code)))issues.push('部分图片识别失败');
-          profile.health=issues.join('；') || '已更新'; profile.completedAt=at;
+          profile.health=sourceHealth(record,byID.get(choice.id),choice,diagnostics).health; profile.completedAt=at;
         } catch(error) {
           profile.health='抓取失败：'+String(error.message).slice(0,160);
           profile.items=profile.items.map(item=>item.stale ? item : {...item,stale:true,sequence:item.sequence+1,modifiedAt:at});
