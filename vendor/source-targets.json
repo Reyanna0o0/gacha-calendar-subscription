@@ -1,5 +1,5 @@
 {
-  "commit": "074ad9bd469d699005a125acbe645356429974d8",
+  "commit": "147ef462da87aeba07b2de5bebf5896111fcdfc3",
   "targets": [
     {
       "host": "act-api-takumi-static.mihoyo.com",
@@ -240,6 +240,10 @@
     {
       "host": "www.ldshop.gg",
       "url": "https://www.ldshop.gg/tw/blog/nte/neverness-to-everness-banner.html"
+    },
+    {
+      "host": "www.monster-strike.com",
+      "url": "https://www.monster-strike.com/news/20261126_4.html"
     },
     {
       "host": "www.princessconnect.so-net.tw",

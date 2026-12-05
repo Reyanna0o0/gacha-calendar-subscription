@@ -11,7 +11,7 @@ import { validateImageText } from './image-consensus.mjs';
 const execute = promisify(execFile);
 const dataDirectory = new URL('../data/', import.meta.url);
 const readerScript=fileURLToPath(new URL('../tools/read-image.py',import.meta.url));
-const cacheVersion=2;
+const cacheVersion=3;
 
 export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.data/image-text',runOCR,reviewed=[]}={}) {
   const memory = new Map();
@@ -32,7 +32,9 @@ export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.d
   }
   return async function readImageText(input,{signal,referer,publishTime,title}={}) {
     const url=new URL(input);
-    if(url.protocol!=='https:' || url.username || url.password || url.port || !url.hostname.endsWith('.tapimg.com'))throw new Error('图片来源不在允许范围');
+    let officialNikki=false;
+    try {const origin=new URL(referer);officialNikki=url.hostname==='webstatic.papegames.com' && origin.protocol==='https:' && origin.hostname==='infinitynikki.nuanpaper.com' && /^\/news\/\d+$/.test(origin.pathname);}catch {}
+    if(url.protocol!=='https:' || url.username || url.password || url.port || !(url.hostname.endsWith('.tapimg.com') || officialNikki))throw new Error('图片来源不在允许范围');
     if(signal?.aborted)throw signal.reason || new Error('Aborted');
     const memoryKey=JSON.stringify([url.href,publishTime,title]);
     if(memory.has(memoryKey))return memory.get(memoryKey);
@@ -48,6 +50,7 @@ export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.d
       const file=path.join(cacheDirectory,hash+'.json');
       let cached;
       try {cached=JSON.parse(await fs.readFile(file,'utf8'));} catch {}
+      if(cached?.cacheVersion===2 && cached.observation && !cached.error)cached.cacheVersion=cacheVersion;
       if(cached?.cacheVersion!==cacheVersion)cached=null;
       if(cached?.error && Date.now()-Date.parse(cached.checkedAt)>86400000)cached=null;
       if(!cached) {

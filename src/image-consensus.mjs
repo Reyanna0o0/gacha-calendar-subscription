@@ -3,11 +3,17 @@
 const normalize=value=>String(value || '').normalize('NFKC').replace(/\s/g,'').replace(/[：]/g,':').replace(/[－—–～~-](?=(?:20\d{2}年)?\d{1,2}月)/g,'至').replace(/日[·•](?=(?:版本)?(?:更新|维护|开服)后|\d)/g,'日');
 const point='(?:(20\\d{2})年)?(\\d{1,2})月(\\d{1,2})日(?:(\\d{1,2}):(\\d{2})(?![:\\d])|((?:版本)?(?:更新|维护|开服)后))';
 const range=new RegExp(point+'至'+point);
-const headingSuffix='版本主题活动|版本活动|联动主题活动|限时玩法活动开启|限时活动|主题活动|限时契约|限时追踪|联动追踪开启|联动追踪特别福利|联动追踪|限时寻访|限时画廊|周期挑战|常驻风格轮替UP|上新';
+const relativeRange=new RegExp('((?:\\d+\\.\\d+)?版本更新后|更新后|维护结束后)至'+point);
+function rangeMatch(text) {
+ const dated=text.match(range);if(dated)return dated;
+ const relative=text.match(relativeRange);
+ return relative?Object.assign([relative[0],undefined,undefined,undefined,undefined,undefined,relative[1],...relative.slice(2)],{relativeStart:true}):null;
+}
+const headingSuffix='版本主题活动|版本活动|联动主题活动|限时玩法活动开启|限时活动开启|签到活动开启|周年活动限时开启|星冕限定共鸣开启|限定共鸣开启|限定共鸣复刻开启|新一期开启|赛场更新|暖暖生日活动开启|双倍奖励活动开启|活动开启|限时活动|主题活动|限时契约|限时追踪|联动追踪开启|联动追踪特别福利|联动追踪|限时寻访|限时画廊|周期挑战|常驻风格轮替UP|上新';
 const headingPattern=new RegExp('^[·•*★⭐◆✦❖:]*[「【\\[]?(.{2,50}?)[」】\\]J]?('+headingSuffix+')$');
 const offer=/礼包|直购|特惠|售卖|充值返利|补给上架/;
 const paidDescription=/购买本组付费奖励|优惠组礼限时上架|限时售卖.*礼包/;
-const labelOf=text=>/兑换时间|商店.*时间|奖励领取时间/.test(text)?'兑换时间':text.match(/第[一二三四五六七八九十\d]+部分/)?.[0] || (/挑战.*(?:时间|开放)/.test(text)?'活动挑战关卡开放时间':'活动时间');
+const labelOf=text=>text.match(/\d+月[上下]半期/)?.[0] || (/兑换时间|商店.*时间|奖励领取时间/.test(text)?'兑换时间':text.match(/第[一二三四五六七八九十\d]+部分/)?.[0] || (/挑战.*(?:时间|开放)/.test(text)?'活动挑战关卡开放时间':'活动时间'));
 const timeLabel=/^(?:(?:活动|商店|兑换|奖励领取|挑战|上架|本期UP|本期轮换)(?:开启|开放|关闭)?时间)[:：]?$/;
 const timeFragment=/^(?:(?:(?:活动|商店|兑换|奖励领取|挑战|上架|本期UP|本期轮换)(?:开启|开放|关闭)?时间|第[一二三四五六七八九十\d]+部分)[:：]?)?(?:20\d{2}年)?\d{1,3}(?:月|[:：])/;
 
@@ -60,7 +66,7 @@ function heading(line) {
   const title=match[1].replace(/^[「【\[]|[」】\]J]$/g,'').replace(/[.．]/g,'·');
   return {title,type:match[2],text:`「${title}」${match[2]}`};
 }
-const potentialHeading=line=>/^(?:\d{1,2})?[「【\[].{2,65}[」】\]|].{0,25}$/.test(line.text) && !/[。:]/.test(line.text);
+const potentialHeading=line=>new RegExp('(?:'+headingSuffix+')$').test(line.text) || /^(?:\d{1,2})?[「【\[].{2,65}[」】\]|].{0,25}$/.test(line.text) && !/[。:]/.test(line.text);
 function near(a,b) {
   return Math.abs(a.top-b.top)<Math.max(a.height,b.height)*1.3 && Math.abs(a.left-b.left)<Math.max(a.height,b.height)*2;
 }
@@ -69,10 +75,10 @@ function validRange(match,publishedAt) {
   if(!Number.isFinite(year))return false;
   let sy=Number(match[1]) || year,sm=Number(match[2]),sd=Number(match[3]);
   if(!match[1] && sm<month-6)sy++;if(!match[1] && sm>month+6)sy--;
-  const em=Number(match[8]),ed=Number(match[9]),ey=Number(match[7]) || sy+(em<sm?1:0);
+  const em=Number(match[8]),ed=Number(match[9]),ey=Number(match[7]) || (match.relativeStart?year+(em<month-6?1:em>month+6?-1:0):sy+(em<sm?1:0));
   const valid=(y,m,d,h,mi)=>y>=year-1&&y<=year+1&&m>=1&&m<=12&&d>=1&&new Date(Date.UTC(y,m-1,d)).getUTCDate()===d&&Number(h)<24&&Number(mi)<60;
-  if(match[12] || !valid(sy,sm,sd,match[4] || 0,match[5] || 0) || !valid(ey,em,ed,match[10],match[11]))return false;
-  const start=Date.UTC(sy,sm-1,sd,Number(match[4] || 0),Number(match[5] || 0)),end=Date.UTC(ey,em-1,ed,Number(match[10]),Number(match[11]));
+  if(match[12] || (!match.relativeStart&&!valid(sy,sm,sd,match[4] || 0,match[5] || 0)) || !valid(ey,em,ed,match[10],match[11]))return false;
+  const start=match.relativeStart?publishedAt:Date.UTC(sy,sm-1,sd,Number(match[4] || 0),Number(match[5] || 0)),end=Date.UTC(ey,em-1,ed,Number(match[10]),Number(match[11]));
   return end>start && end-start<=180*86400000 && Math.abs(end-publishedAt)<370*86400000;
 }
 
@@ -94,7 +100,7 @@ export function validateImageText(observation,{publishTime,title=''}={}) {
     // A failed title must not donate its dates to the preceding activity.
     if(potentialHeading(line) || /^(?:活动|契约|挑战|商城上新|优化内容|修复内容|全新内容|全新活动|礼包)$/.test(line.text)) {current=null;continue;}
     if(current && paidDescription.test(line.text) && line.confidence>=0.95 && second.some(other=>near(line,other)&&other.confidence>=0.5&&paidDescription.test(other.text)))current.paidText=line.text;
-    const match=line.text.match(range);
+    const match=rangeMatch(line.text);
     if(!match) {
       if(/(?:活动|兑换|挑战|上架).{0,8}时间.*\d/.test(line.text)){candidates++;rejected++;}
       continue;
@@ -104,7 +110,7 @@ export function validateImageText(observation,{publishTime,title=''}={}) {
     const lastOtherHeading=second.filter(other=>other.top<line.top && (heading(other)||potentialHeading(other))).at(-1);
     const ownerAgrees=lastOtherHeading?heading(lastOtherHeading)?.title===current?.title:!!fallback;
     const agrees=line.confidence>=0.94 && validRange(match,publishTime) && second.some(other=>{
-      const otherMatch=other.text.match(range);
+      const otherMatch=rangeMatch(other.text);
       const same=otherMatch && match.slice(1).every((value,i)=>/^\d+$/.test(value || '')?Number(value)===Number(otherMatch[i+1]):value===otherMatch[i+1]);
       return near(line,other)&&other.confidence>=0.5&&same&&labelOf(other.text)===kind;
     });

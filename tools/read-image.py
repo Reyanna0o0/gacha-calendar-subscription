@@ -17,7 +17,7 @@ from rapidocr_onnxruntime import RapidOCR
 def read_image(filename):
     with Image.open(filename) as image:
         width, height = image.size
-        if width < 64 or height < 64 or width > 5000 or height > 26000 or width * height > 25000000:
+        if width < 64 or height < 64 or width > 5000 or height > 40000 or width * height > 40000000:
             raise ValueError("Image dimensions exceed OCR limits")
         if image.format not in ("JPEG", "PNG", "WEBP"):
             raise ValueError("Unsupported image format")

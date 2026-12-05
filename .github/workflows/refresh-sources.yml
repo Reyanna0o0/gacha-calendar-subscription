@@ -35,8 +35,10 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .data/image-text
-          key: image-text-v2-${{ github.run_id }}
-          restore-keys: image-text-v2-
+          key: image-text-v3-${{ github.run_id }}
+          restore-keys: |
+            image-text-v3-
+            image-text-v2-
       - name: Refresh active source profiles
         env:
           SYNC_URL: ${{ vars.SUBSCRIPTION_URL }}

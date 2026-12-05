@@ -11,7 +11,7 @@ do {
         throw NSError(domain: "ImageOCR", code: 1)
     }
     let height = image.height, width = image.width
-    guard width >= 64, height >= 64, width <= 5000, height <= 26000, width * height <= 25_000_000 else {
+    guard width >= 64, height >= 64, width <= 5000, height <= 40000, width * height <= 40_000_000 else {
         throw NSError(domain: "ImageOCR", code: 2)
     }
     var lines: [[String: Any]] = []

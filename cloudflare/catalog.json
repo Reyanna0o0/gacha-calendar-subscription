@@ -371,18 +371,26 @@
   {
     "id": "hlr",
     "name": "时空中的绘旅人",
-    "source": "官网新闻",
-    "eventSource": "官网新闻 + 学院公告",
+    "source": "TapTap 官方",
+    "eventSource": "TapTap 官方",
     "altSources": [
       {
         "label": "TapTap",
         "value": "https://www.taptap.cn/app/173797/topic?type=official"
+      },
+      {
+        "label": "官网新闻 + 学院公告",
+        "value": "https://hlr.163.com/news/official/"
       }
     ],
     "eventAltSources": [
       {
         "label": "TapTap",
         "value": "https://www.taptap.cn/app/173797/topic?type=official"
+      },
+      {
+        "label": "官网新闻 + 学院公告",
+        "value": "https://hlr.163.com/news/official/"
       }
     ]
   },
@@ -649,9 +657,14 @@
   {
     "id": "gwdz",
     "name": "怪物弹珠·日服",
-    "source": "Bwiki 卡池配置",
+    "source": "日服官网公告",
     "eventSource": "Bwiki 活动日历",
-    "altSources": [],
+    "altSources": [
+      {
+        "label": "Bwiki 卡池配置",
+        "value": "https://wiki.biligame.com/gwdz/api.php?action=parse&page=Data%3AGachaConfig.json&prop=wikitext&format=json&formatversion=2"
+      }
+    ],
     "eventAltSources": []
   },
   {
@@ -686,9 +699,14 @@
   {
     "id": "kedr",
     "name": "雪松",
-    "source": "Bwiki",
+    "source": "TapTap 官方",
     "eventSource": "Bwiki",
-    "altSources": [],
+    "altSources": [
+      {
+        "label": "Bwiki",
+        "value": "https://wiki.biligame.com/kedrgame/api.php?action=parse&page=Template%3A%E9%A6%96%E9%A1%B5%E6%B8%B8%E6%88%8F%E7%89%88%E6%9C%AC%E5%86%85%E5%AE%B9&prop=wikitext&format=json"
+      }
+    ],
     "eventAltSources": []
   },
   {
@@ -821,8 +839,18 @@
     "name": "盲盒派对",
     "source": "Bwiki 近期盲盒扭蛋",
     "eventSource": "Bwiki 近期活动",
-    "altSources": [],
-    "eventAltSources": []
+    "altSources": [
+      {
+        "label": "TapTap 官方",
+        "value": "https://www.taptap.cn/app/236096/topic?type=official"
+      }
+    ],
+    "eventAltSources": [
+      {
+        "label": "TapTap 官方",
+        "value": "https://www.taptap.cn/app/236096/topic?type=official"
+      }
+    ]
   },
   {
     "id": "ddlezj",
