@@ -35,8 +35,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .data/image-text
-          key: image-text-v3-${{ github.run_id }}
+          key: image-text-v4-${{ github.run_id }}
           restore-keys: |
+            image-text-v4-
             image-text-v3-
             image-text-v2-
       - name: Refresh active source profiles

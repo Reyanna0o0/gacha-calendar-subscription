@@ -11,9 +11,9 @@ import { validateImageText } from './image-consensus.mjs';
 const execute = promisify(execFile);
 const dataDirectory = new URL('../data/', import.meta.url);
 const readerScript=fileURLToPath(new URL('../tools/read-image.py',import.meta.url));
-const cacheVersion=3;
+const cacheVersion=4;
 
-export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.data/image-text',runOCR,reviewed=[]}={}) {
+export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.data/image-text',runOCR,runRefinement,reviewed=[]}={}) {
   const memory = new Map();
   async function ocr(bytes,signal) {
     if(runOCR)return runOCR(bytes,signal);
@@ -30,13 +30,24 @@ export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.d
       return {...primary,passes:[primary.passes[0],secondary]};
     } finally {await fs.rm(temporary,{recursive:true,force:true});}
   }
-  return async function readImageText(input,{signal,referer,publishTime,title}={}) {
+  async function refine(bytes,observation,signal) {
+    if(runRefinement)return runRefinement(bytes,observation,signal);
+    if(runOCR)return null; // An injected OCR provider owns its observations.
+    const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'gacha-ocr-heading-'));
+    try {
+      const input=path.join(temporary,'announcement'),record=path.join(temporary,'observations.json');
+      await fs.writeFile(input,bytes);await fs.writeFile(record,JSON.stringify(observation));
+      const result=await execute(process.env.OCR_PYTHON || 'python3',[readerScript,input,record],{signal,timeout:60000,maxBuffer:1024*1024});
+      return JSON.parse(result.stdout).refinements;
+    } finally {await fs.rm(temporary,{recursive:true,force:true});}
+  }
+  return async function readImageText(input,{signal,referer,publishTime,title,gameId,titleHints}={}) {
     const url=new URL(input);
     let officialNikki=false;
     try {const origin=new URL(referer);officialNikki=url.hostname==='webstatic.papegames.com' && origin.protocol==='https:' && origin.hostname==='infinitynikki.nuanpaper.com' && /^\/news\/\d+$/.test(origin.pathname);}catch {}
     if(url.protocol!=='https:' || url.username || url.password || url.port || !(url.hostname.endsWith('.tapimg.com') || officialNikki))throw new Error('图片来源不在允许范围');
     if(signal?.aborted)throw signal.reason || new Error('Aborted');
-    const memoryKey=JSON.stringify([url.href,publishTime,title]);
+    const memoryKey=JSON.stringify([url.href,publishTime,title,gameId,titleHints]);
     if(memory.has(memoryKey))return memory.get(memoryKey);
     const pending=(async()=>{
       const response=await fetchImage(url.href,{signal,referer});
@@ -50,7 +61,7 @@ export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.d
       const file=path.join(cacheDirectory,hash+'.json');
       let cached;
       try {cached=JSON.parse(await fs.readFile(file,'utf8'));} catch {}
-      if(cached?.cacheVersion===2 && cached.observation && !cached.error)cached.cacheVersion=cacheVersion;
+      if([2,3].includes(cached?.cacheVersion) && cached.observation && !cached.error)cached.cacheVersion=cacheVersion;
       if(cached?.cacheVersion!==cacheVersion)cached=null;
       if(cached?.error && Date.now()-Date.parse(cached.checkedAt)>86400000)cached=null;
       if(!cached) {
@@ -61,7 +72,17 @@ export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.d
         // per-section agreement and strict dates for this announcement context.
         await fs.writeFile(file,JSON.stringify(cached,null,2)+'\n');
       }
-      return validateImageText(cached.observation,{publishTime,title});
+      // Successful old observations remain useful. Add bounded recognition of
+      // original heading crops once, without repeating either full-image OCR.
+      if(cached.observation?.passes?.[0]?.engine==='rapidocr' && !Array.isArray(cached.observation.passes[0].refinements)
+        && (!cached.refinementFailedAt || Date.now()-Date.parse(cached.refinementFailedAt)>86400000)) {
+        try {
+          const refinements=await refine(bytes,cached.observation,signal);
+          if(Array.isArray(refinements))cached.observation.passes[0].refinements=refinements;
+        }catch(e){if(signal?.aborted)throw e;cached.refinementFailedAt=new Date().toISOString();}
+        await fs.writeFile(file,JSON.stringify(cached,null,2)+'\n');
+      }
+      return validateImageText(cached.observation,{publishTime,title,gameId,titleHints});
     })();
     memory.set(memoryKey,pending);
     try{return await pending;}finally{memory.delete(memoryKey);}

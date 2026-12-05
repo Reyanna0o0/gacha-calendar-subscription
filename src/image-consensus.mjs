@@ -9,8 +9,8 @@ function rangeMatch(text) {
  const relative=text.match(relativeRange);
  return relative?Object.assign([relative[0],undefined,undefined,undefined,undefined,undefined,relative[1],...relative.slice(2)],{relativeStart:true}):null;
 }
-const headingSuffix='版本主题活动|版本活动|联动主题活动|限时玩法活动开启|限时活动开启|签到活动开启|周年活动限时开启|星冕限定共鸣开启|限定共鸣开启|限定共鸣复刻开启|新一期开启|赛场更新|暖暖生日活动开启|双倍奖励活动开启|活动开启|限时活动|主题活动|限时契约|限时追踪|联动追踪开启|联动追踪特别福利|联动追踪|限时寻访|限时画廊|周期挑战|常驻风格轮替UP|上新';
-const headingPattern=new RegExp('^[·•*★⭐◆✦❖:]*[「【\\[]?(.{2,50}?)[」】\\]J]?('+headingSuffix+')$');
+const headingSuffix='版本主题活动|版本活动|联动主题活动|联动预热特别活动|特别登录活动|禁闭者专属试炼|材料副本限时掉落提升|限时玩法活动开启|限时活动开启|签到活动开启|周年活动限时开启|星冕限定共鸣开启|限定共鸣开启|限定共鸣复刻开启|新一期开启|赛场更新|暖暖生日活动开启|双倍奖励活动开启|活动开启|限时活动|主题活动|限时契约|限时追踪|联动追踪开启|联动追踪特别福利|联动追踪|限时寻访|限时画廊|周期挑战|常驻风格轮替UP|限时开启|上新';
+const headingPattern=new RegExp('^[·•*★⭐◆✦❖:]*[「【\\[]?(.{2,50}?)[」】\\]J|]?('+headingSuffix+')$');
 const offer=/礼包|直购|特惠|售卖|充值返利|补给上架/;
 const paidDescription=/购买本组付费奖励|优惠组礼限时上架|限时售卖.*礼包/;
 const labelOf=text=>text.match(/\d+月[上下]半期/)?.[0] || (/兑换时间|商店.*时间|奖励领取时间/.test(text)?'兑换时间':text.match(/第[一二三四五六七八九十\d]+部分/)?.[0] || (/挑战.*(?:时间|开放)/.test(text)?'活动挑战关卡开放时间':'活动时间'));
@@ -29,7 +29,8 @@ function samePlace(a,b) {
 }
 function orderedLines(pass) {
   const selected=[];
-  for(const item of (pass?.lines || []).map(bounds).filter(x=>x&&x.text&&Number.isFinite(x.confidence)&&x.height>0).sort((a,b)=>b.confidence-a.confidence)) {
+  const completeHeading=line=>line.confidence>=0.80 && /[「【\[]/.test(line.text) && !!heading(line);
+  for(const item of (pass?.lines || []).map(bounds).filter(x=>x&&x.text&&Number.isFinite(x.confidence)&&x.height>0).sort((a,b)=>Number(completeHeading(b))-Number(completeHeading(a))||b.confidence-a.confidence)) {
     if(!selected.some(other=>samePlace(item,other)))selected.push(item);
   }
   selected.sort((a,b)=>a.top-b.top || a.left-b.left);
@@ -61,12 +62,38 @@ function orderedLines(pass) {
 }
 function heading(line) {
   const candidate=line.text.replace(/^\d{1,2}(?=[「【\[])/,'').replace(/[，,。“”！!]+$/,'');
+  if(candidate==='联动追踪特别福利')return {title:candidate,type:'限时活动',text:`「${candidate}」限时活动`};
   const match=candidate.match(headingPattern);
   if(!match || /[:：。！!]|活动说明/.test(match[1]))return null;
-  const title=match[1].replace(/^[「【\[]|[」】\]J]$/g,'').replace(/[.．]/g,'·');
+  if(match[2]==='限时开启' && !/[「【\[]/.test(candidate))return null;
+  const title=match[1].replace(/^[「【\[]|[」】\]J|]$/g,'').replace(/[.．]/g,'·');
   return {title,type:match[2],text:`「${title}」${match[2]}`};
 }
-const potentialHeading=line=>new RegExp('(?:'+headingSuffix+')$').test(line.text) || /^(?:\d{1,2})?[「【\[].{2,65}[」】\]|].{0,25}$/.test(line.text) && !/[。:]/.test(line.text);
+// A section is excluded only when both engines identify its commercial nature.
+// An activity's own redemption window is not a standalone shop update.
+function excludedSection(line) {
+  const text=line.text.replace(/^\d{1,2}(?=[「【\[])/,'');
+  if(/^(?:[「【\[].{2,40}[」】\]|])?(?:插画)?商店(?:更新|上新)$/.test(text))return 'shop';
+  if(/^(?:[「【\[].{2,40}[」】\]|])?(?:主题礼盒|名片礼盒|头像框礼盒|组合特供|追踪补给|精选福利组合)$/.test(text))return 'offer';
+  if(/^[「【\[][^」】\]|]{0,30}装束(?:订购|复刻)[」】\]|]限时开启$/.test(text))return 'offer';
+  if(/^限时装束返场$|^.{2,20}特供补给$/.test(text))return 'offer';
+  if(/^.{2,16}纪念邮件发放$/.test(text))return 'notice';
+  return null;
+}
+
+function hintedHeading(first,second,{gameId,titleHints=[]}) {
+  if(!first || !second || first.type!==second.type)return null;
+  // Official vocabulary can repair one omitted glyph, never substitute a
+  // different name or supply a date. A complete OCR reading must match it.
+  const missingOne=(short,long)=>long.length===short.length+1 && [...long].some((_,i)=>long.slice(0,i)+long.slice(i+1)===short);
+  for(const hint of titleHints) {
+    if(hint.gameId!==gameId || !gameId || hint.type!==first.type || !/^https:\/\//.test(hint.source || ''))continue;
+    const a=first.title,b=second.title;
+    if((a===hint.title&&missingOne(b,a)) || (b===hint.title&&missingOne(a,b)))return {...first,title:hint.title,text:`「${hint.title}」${first.type}`,corroboration:hint.source};
+  }
+  return null;
+}
+const potentialHeading=line=> !(!/[「【\[]/.test(line.text) && /限时开启$/.test(line.text)) && (new RegExp('(?:'+headingSuffix+')$').test(line.text) || /^(?:\d{1,2})?[「【\[].{2,65}[」】\]|].{0,25}$/.test(line.text) && !/[。:]/.test(line.text));
 function near(a,b) {
   return Math.abs(a.top-b.top)<Math.max(a.height,b.height)*1.3 && Math.abs(a.left-b.left)<Math.max(a.height,b.height)*2;
 }
@@ -82,18 +109,27 @@ function validRange(match,publishedAt) {
   return end>start && end-start<=180*86400000 && Math.abs(end-publishedAt)<370*86400000;
 }
 
-export function validateImageText(observation,{publishTime,title=''}={}) {
+export function validateImageText(observation,{publishTime,title='',gameId,titleHints=[]}={}) {
   if(!observation || !Array.isArray(observation.passes) || observation.passes.length!==2 || observation.passes[0]?.engine!=='rapidocr' || observation.passes[1]?.engine!=='apple-vision')return {verified:false,text:'',reason:'missing-independent-observations'};
   const [first,second]=observation.passes.map(orderedLines);
+  const refinements=(observation.passes[0].refinements || []).map(bounds).filter(x=>x&&x.confidence>=0.90);
   if(!first.length || !second.length)return {verified:false,text:'',reason:'unreadable-image'};
-  const groups=[];let current=null,rejected=0,candidates=0;
+  const groups=[];let current=null,rejected=0,candidates=0,ignored=0;
   const fallback=String(title).match(/「([^」]{2,45})」/);
   if(fallback && /活动|赛季/.test(title) && !/版本|更新公告|维护公告|布告栏/.test(title))current={title:fallback[1],type:'限时活动',text:`「${fallback[1]}」限时活动`,windows:[],approved:true};
   if(current)groups.push(current);
   for(const line of first) {
-    const head=heading(line);
+    const excluded=excludedSection(line);
+    if(excluded && (current?.excluded===excluded || line.confidence>=0.90 && second.some(other=>near(line,other)&&other.confidence>=0.30&&excludedSection(other)===excluded))){current={excluded};continue;}
+    let head=heading(line);
     if(head) {
-      current={...head,top:line.top,windows:[],approved:line.confidence>=0.90 && second.some(other=>{const h=heading(other);return near(line,other)&&other.confidence>=0.30&&h?.title===head.title&&h?.type===head.type;})};
+      const other=second.find(other=>near(line,other)&&other.confidence>=0.30&&heading(other));
+      const h=other&&heading(other);
+      const refined=refinements.find(x=>samePlace(line,x)&&near(line,x)&&heading(x)?.title===h?.title&&heading(x)?.type===h?.type);
+      if(refined)head=heading(refined);
+      const resolved=hintedHeading(head,h,{gameId,titleHints});
+      if(resolved)head=resolved;
+      current={...head,top:line.top,windows:[],approved:(refined?.confidence || line.confidence)>=0.90 && !!h && (resolved || h.title===head.title&&h.type===head.type)};
       groups.push(current);continue;
     }
     // Explicit major sections and unrecognized large headings are boundaries.
@@ -101,6 +137,7 @@ export function validateImageText(observation,{publishTime,title=''}={}) {
     if(potentialHeading(line) || /^(?:活动|契约|挑战|商城上新|优化内容|修复内容|全新内容|全新活动|礼包)$/.test(line.text)) {current=null;continue;}
     if(current && paidDescription.test(line.text) && line.confidence>=0.95 && second.some(other=>near(line,other)&&other.confidence>=0.5&&paidDescription.test(other.text)))current.paidText=line.text;
     const match=rangeMatch(line.text);
+    if(current?.excluded){if(match)ignored++;continue;}
     if(!match) {
       if(/(?:活动|兑换|挑战|上架).{0,8}时间.*\d/.test(line.text)){candidates++;rejected++;}
       continue;
@@ -108,7 +145,8 @@ export function validateImageText(observation,{publishTime,title=''}={}) {
     candidates++;
     const kind=labelOf(line.text);
     const lastOtherHeading=second.filter(other=>other.top<line.top && (heading(other)||potentialHeading(other))).at(-1);
-    const ownerAgrees=lastOtherHeading?heading(lastOtherHeading)?.title===current?.title:!!fallback;
+    const otherOwner=lastOtherHeading&&heading(lastOtherHeading);
+    const ownerAgrees=lastOtherHeading?otherOwner?.title===current?.title || !!hintedHeading(current,otherOwner,{gameId,titleHints}):!!fallback;
     const agrees=line.confidence>=0.94 && validRange(match,publishTime) && second.some(other=>{
       const otherMatch=rangeMatch(other.text);
       const same=otherMatch && match.slice(1).every((value,i)=>/^\d+$/.test(value || '')?Number(value)===Number(otherMatch[i+1]):value===otherMatch[i+1]);
@@ -121,5 +159,6 @@ export function validateImageText(observation,{publishTime,title=''}={}) {
   // The body contains only individually corroborated sections. Dates omitted in
   // either pass stay out; the core still applies its own strict date parser.
   const text=accepted.map(g=>[g.text,g.paidText,...g.windows.map(w=>w.kind+'：'+w.text)].filter(Boolean).join('\n')).join('\n');
-  return {verified:true,text,partial:rejected>0,verification:'ocr-consensus',accepted:accepted.filter(g=>!g.paidText&&!offer.test(g.title)).length,rejected,candidates};
+  return {verified:true,text,partial:rejected>0,verification:'ocr-consensus',accepted:accepted.filter(g=>!g.paidText&&!offer.test(g.title)).length,rejected,candidates,ignored,
+    corroborations:accepted.filter(g=>g.corroboration).map(g=>({title:g.title,source:g.corroboration}))};
 }
