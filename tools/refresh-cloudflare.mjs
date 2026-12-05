@@ -3,8 +3,11 @@ import { pathToFileURL } from 'node:url';
 import { createEngine } from '../vendor/core.mjs';
 import { transport } from '../src/transport.mjs';
 import { reconcile } from '../src/calendar.mjs';
+import { createImageTextReader } from '../src/image-text.mjs';
 
-export async function refreshCloudflare({origin,key,engineFactory=createEngine,sourceTransport=transport,now=Date.now,fetchImpl=fetch}) {
+const calendarTransport={...transport,readImageText:createImageTextReader()};
+
+export async function refreshCloudflare({origin,key,engineFactory=createEngine,sourceTransport=calendarTransport,now=Date.now,fetchImpl=fetch}) {
   const url=new URL(origin);
   if(url.username || url.password || url.pathname!=='/' || url.search || url.hash || (url.protocol!=='https:' && !(['localhost','127.0.0.1'].includes(url.hostname) && url.protocol==='http:')))throw new Error('SYNC_URL 需要 HTTPS 源地址');
   if(!key || key.length<32)throw new Error('SYNC_KEY 至少 32 字符');
@@ -22,7 +25,8 @@ export async function refreshCloudflare({origin,key,engineFactory=createEngine,s
     const previous=await api(endpoint),at=now();let items=previous.items,health='已更新';
     try {
       const settings={hidden:registry.filter(g=>g.id!==game.id).map(g=>g.id),shown:[game.id],removed:'[]',customEntries:'[]',customUrls:JSON.stringify({[game.id]:choice.gachaSource}),customEventUrls:JSON.stringify({[game.id]:choice.eventSource})};
-      const engine=engineFactory({transport:sourceTransport,storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}},now:()=>at});
+      const diagnostics=[];
+      const engine=engineFactory({calendar:true,refreshBudgets:{entryTimeoutMs:300000,hardCapMs:360000},transport:{...sourceTransport,reportDiagnostic(issue){diagnostics.push(issue);sourceTransport.reportDiagnostic?.(issue);}},storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}},now:()=>at});
       const result=await engine.refresh(),record=result.games?.[game.id];
       if(!record)throw new Error('来源没有返回游戏记录');
       items=reconcile(previous.items,record,game,at);
@@ -30,6 +34,8 @@ export async function refreshCloudflare({origin,key,engineFactory=createEngine,s
       for(const [side,label] of [['gacha','卡池'],['event','活动']])if(record[side+'Fail'])issues.push(label+'抓取失败');
       if(!game.source && !choice.gachaSource)issues.push('卡池未配置');
       if(!game.eventSource && !choice.eventSource)issues.push('活动未配置');
+      if(diagnostics.some(x=>x.code.startsWith('image-text-')))issues.push('部分图片公告待核对');
+      if(diagnostics.some(x=>x.code.startsWith('taptap-')))issues.push('部分公告读取失败');
       health=issues.join('；') || '已更新';
       if(issues.length)unhealthy++;
     } catch {health='抓取失败，保留上次成功数据';unhealthy++;items=previous.items.map(item=>item.stale?item:{...item,stale:true,sequence:item.sequence+1,modifiedAt:at});}

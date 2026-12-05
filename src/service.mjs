@@ -50,7 +50,7 @@ export async function createService({ filename, publicURL, createKey, allowedOri
         const choice=profile.choice, at=now();
         const settings={...profile.cache, hidden:games.filter(g=>g.id!==choice.id).map(g=>g.id),shown:[choice.id],removed:'[]',customEntries:'[]',customUrls:JSON.stringify({[choice.id]:choice.gachaSource}),customEventUrls:JSON.stringify({[choice.id]:choice.eventSource})};
         try {
-          const engine=engineFactory({transport,now,storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}}});
+          const engine=engineFactory({calendar:true,refreshBudgets:{entryTimeoutMs:300000,hardCapMs:360000},transport,now,storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}}});
           const result=await engine.refresh(), record=result.games[choice.id];
           if (!record) throw new Error('核心未返回该游戏');
           profile.items=reconcile(profile.items,record,byID.get(choice.id),at);

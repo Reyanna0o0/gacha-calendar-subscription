@@ -1,6 +1,12 @@
 二游日历 · 免费长期部署
 2026-12-05
 
+公告抓取更新
+Actions 已加入 Tesseract 中文 OCR 和按图片 SHA-256 缓存的待核对结果；无新增付费 API
+原始识别结果保留为 image-text-review 工件，不自动批准日期；核对后维护 data/image-transcriptions.json
+Worker/Pages 只读取结构化日程，OCR 和抓取仍在 Node Actions 中运行
+更新复用原 D1；无需建库、执行表迁移或重建手机订阅
+
 详细设置更新
 已增加每游戏显示方式、内容类型及逐项活动选择，数据保存在现有 subscriptions.preferences JSON
 无需新建 D1 或重新执行迁移；现有订阅 ID、管理密钥和只读链接继续使用

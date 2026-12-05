@@ -22,7 +22,7 @@ async function start(){
   throw new Error('Worker emulator failed to start: '+logs.slice(-3000));
 }
 async function stop(){if(!worker || worker.exitCode!==null)return;const child=worker;await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});worker=null;}
-const factory=()=>({async listGames(){return catalog;},async refresh(){return {games:{fgo:{gacha:[],events:[{title:'部署验证活动',startTs:future-3600000,endTs:future+86400000,raw:'测试数据'}],eventFail:sourceFailed?{kind:'down'}:null,gachaFail:null}}};}});
+const factory=()=>({async listGames(){return catalog;},async refresh(){return {games:{fgo:{gacha:[],events:[{title:'部署验证活动',startTs:future-3600000,endTs:future+86400000,raw:'测试数据'},{title:'更新后活动',startTs:null,endTs:future+2*86400000,raw:'版本更新后',phase:{kind:'claim',startTs:null,endTs:future+3*86400000,show:'更新后活动 兑换截止',raw:'独立兑换时间'}}],eventFail:sourceFailed?{kind:'down'}:null,gachaFail:null}}};}});
 try {
   const migrated=spawnSync(process.execPath,[cli,'d1','execute','DB','--config',config,'--local','--persist-to',persist,'--file',path.join(root,'cloudflare/migrations/0001_subscriptions.sql'),'--yes'],{cwd:root,env,encoding:'utf8'});
   assert.equal(migrated.status,0,migrated.stderr || migrated.stdout);await start();checked('真实 Worker 本地运行时与 D1 迁移成功');
@@ -45,6 +45,7 @@ try {
   const firstSync=await refreshCloudflare({origin,key:SYNC,engineFactory:factory,now:()=>future});assert.equal(firstSync.profiles,1);assert.equal(firstSync.completed,1);checked('两份订阅共享一次抓取，Node 任务上传 D1 成功');
   const firstResponse=await api(feed),ics=await firstResponse.text();assert.equal(firstResponse.status,200);assert.match(ics,/SUMMARY:Fate\/Grand Order · 部署验证活动/);
   const uid=ics.match(/UID:([^\r]+)/)[1];assert.equal((await api(feed,'GET',undefined,{'If-None-Match':firstResponse.headers.get('etag')})).status,304);checked('ICS 内容、UID 和 ETag 可读取');
+  assert.match(ics.replace(/\r\n /g,''),/更新后活动 兑换截止/);assert.doesNotMatch(ics,/19700101/);checked('未知开始时间和独立兑换阶段通过真实 D1 上传与 ICS 输出');
   future+=1000;await refreshCloudflare({origin,key:SYNC,engineFactory:factory,now:()=>future});const changed=await (await api(feed)).text();assert.equal(changed.match(/UID:([^\r]+)/)[1],uid);assert.match(changed,/SEQUENCE:1/);checked('来源改期保留同一 UID 并增加修订号');
   sourceFailed=true;future+=1000;await refreshCloudflare({origin,key:SYNC,engineFactory:factory,now:()=>future});assert.match(await (await api(feed)).text(),/保留上次成功数据/);checked('来源失败后继续提供旧日程并标记');
   const update=await api(route,'PUT',{revision:1,preferences:{...prefs,name:'更新后的日历'}},auth);assert.equal(update.status,200);assert.equal((await update.json()).feedURL,created.feedURL);

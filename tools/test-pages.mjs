@@ -13,7 +13,7 @@ config.pages_build_output_dir=path.join(root,'cloudflare/pages-dist');config.var
 fs.writeFileSync(path.join(temp,'wrangler.jsonc'),JSON.stringify(config));
 const id='A'.repeat(32),read='B'.repeat(32),edit='C'.repeat(32),hash=x=>createHash('sha256').update(x).digest('hex'),key=hash(JSON.stringify(['fgo','',''])).slice(0,32);
 const prefs={name:'Pages 测试日历',mode:'range',kinds:['event'],games:[{id:'fgo',gachaSource:'',eventSource:'',profileKey:key}]},now=Date.now();
-const profile={checkedAt:now,health:'测试夹具',items:[{uid:'pages-runtime-fixture',side:'event',title:'运行时验证',gameId:'fgo',gameName:'Fate/Grand Order',startTs:now-3600000,endTs:now+86400000,sequence:0,modifiedAt:now,raw:'测试数据',stale:false}]};
+const profile={checkedAt:now,health:'测试夹具',items:[{uid:'pages-runtime-fixture',side:'event',title:'运行时验证',gameId:'fgo',gameName:'Fate/Grand Order',startTs:null,endTs:now+86400000,sequence:0,modifiedAt:now,raw:'测试数据',stale:false}]};
 const sql=x=>"'"+String(x).replace(/'/g,"''")+"'";
 fs.writeFileSync(path.join(temp,'seed.sql'),fs.readFileSync('cloudflare/migrations/0001_subscriptions.sql','utf8')+`\nINSERT INTO subscriptions VALUES(${[id,hash(edit),read,JSON.stringify(prefs)].map(sql).join(',')},1);\nINSERT INTO profiles VALUES(${[key,JSON.stringify(profile)].map(sql).join(',')},${now});`);
 const env={...process.env,WRANGLER_SEND_METRICS:'false',WRANGLER_LOG_PATH:path.join(temp,'wrangler.log'),CI:'1'};
@@ -33,7 +33,7 @@ try {
   // pages dev normalizes the request host. Preview-host rejection is checked
   // against the real deployment URL after publishing, not simulated via Host.
   const view=await (await api(route,{headers:auth})).json();assert.equal(view.events,1);assert.equal(view.feedURL,origin+'/cal/'+id+'/'+read+'.ics');checked('已有 D1 订阅生成当前入口链接');
-  const feed=new URL(view.feedURL).pathname,r=await api(feed),ics=await r.text();assert.equal(r.status,200);assert.match(ics,/SUMMARY:Fate\/Grand Order · 运行时验证/);assert.equal((await api(feed,{headers:{'If-None-Match':r.headers.get('etag')}})).status,304);checked('ICS 与条件请求在 Pages 正常工作');
+  const feed=new URL(view.feedURL).pathname,r=await api(feed),ics=await r.text();assert.equal(r.status,200);assert.match(ics,/SUMMARY:Fate\/Grand Order · 运行时验证/);assert.equal((await api(feed,{headers:{'If-None-Match':r.headers.get('etag')}})).status,304);checked('ICS 与条件请求在 Pages 正常工作');assert.doesNotMatch(ics,/19700101|DTEND:/);checked('Pages 对未知开始时刻只输出已知结束提醒');
   const updated=await api(route,{method:'PUT',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify({revision:1,preferences:{...prefs,name:'已保存的测试日历'}})});assert.equal(updated.status,200);assert.equal((await updated.json()).feedURL,view.feedURL);
   const fresh=await api(feed,{headers:{'If-None-Match':r.headers.get('etag')}});assert.equal(fresh.status,200);assert.match(await fresh.text(),/X-WR-CALNAME:已保存的测试日历/);checked('保存设置保留同一链接，旧缓存得到新内容');
   assert.equal((await api(feed,{method:'HEAD'})).status,200);checked('日历 HEAD 请求可用');

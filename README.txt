@@ -1,3 +1,15 @@
+2026-12-05 公告完整性修复
+核心源代码在独立 fork 分支修复，vendor/core.mjs 仅复制该分支的构建产物；来源提交和哈希记在 vendor/provenance.json
+抓取启用 core 的 calendar 模式：已公告的未来活动、次年日期和独立兑换阶段进入订阅
+开始时间仅写“更新后”的公告保留空起点，所有显示模式只输出已知的结束提醒，设置页不把它显示成已开始
+绘旅人与无期迷途新增官方 TapTap 全文备选；夜幕之下读取完整帖文及宿主核验的公告图片
+图片使用免费 Tesseract 生成待核对文字，原始 OCR 不直接成为日程；Actions 工件 image-text-review 保存待核对结果
+已核对转录在 data/image-transcriptions.json 与对应文本文件；只有原图 URL 和 SHA-256 同时匹配才采用
+新的或变更后的图片需要核对标题、年份、钟点和兑换阶段；确认后添加转录，再跑测试与刷新任务
+每次刷新仍会核对原图哈希，识别失败不覆盖已保存活动；未核对图片会在来源状态中明确提示
+core 本身不依赖 OCR、Node 或浏览器；不需要付费模型/API
+运行测试：node --test test/*.test.mjs；node tools/test-cloudflare.mjs；node tools/test-pages.mjs
+
 二游日历 · 订阅功能初版
 2026-12-05 · 网页订阅设置细化，未提交商店、未另开前端 PR
 

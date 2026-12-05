@@ -100,6 +100,27 @@
     "eventAltSources": []
   },
   {
+    "id": "hna",
+    "name": "崩坏：因缘精灵",
+    "source": "米游社公告",
+    "eventSource": "米游社公告",
+    "altSources": [],
+    "eventAltSources": []
+  },
+  {
+    "id": "planet",
+    "name": "星布谷地",
+    "source": "官方公告",
+    "eventSource": "官方公告",
+    "altSources": [
+      {
+        "label": "米游社公告",
+        "value": "https://bbs-api.miyoushe.com/painter/wapi/getNewsList?gids=10&type=3&page_size=50"
+      }
+    ],
+    "eventAltSources": []
+  },
+  {
     "id": "wuwa",
     "name": "鸣潮",
     "source": "官方公告",
@@ -138,6 +159,14 @@
         "value": "https://wiki.biligame.com/zspms/api.php?action=ask&query=%5B%5B%E5%88%86%E7%B1%BB%3A%E6%B8%B8%E6%88%8F%E6%9B%B4%E6%96%B0%E5%85%AC%E5%91%8A%5D%5D%5B%5B%E7%B1%BB%E5%88%AB%3A%3A%E7%89%88%E6%9C%AC%5D%5D%7C%3F%E6%A0%87%E9%A2%98%7C%3F%E6%97%B6%E9%97%B4%7Csort%3D%E6%97%B6%E9%97%B4%7Corder%3Ddesc%7Climit%3D40&format=json"
       }
     ]
+  },
+  {
+    "id": "bnb",
+    "name": "不完全燃烧",
+    "source": "",
+    "eventSource": "",
+    "altSources": [],
+    "eventAltSources": []
   },
   {
     "id": "uma-jp",
@@ -215,9 +244,14 @@
     "id": "gbf",
     "name": "碧蓝幻想·日服",
     "source": "",
-    "eventSource": "wiki 活动一览（gbf-wiki）",
+    "eventSource": "これグラ",
     "altSources": [],
-    "eventAltSources": []
+    "eventAltSources": [
+      {
+        "label": "wiki 活动一览（gbf-wiki）",
+        "value": "https://gbf-wiki.com/?%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%2F%E9%96%8B%E5%82%AC%E4%BA%88%E5%AE%9A%E3%83%BB%E9%96%8B%E5%82%AC%E4%B8%AD"
+      }
+    ]
   },
   {
     "id": "uma-cn",
@@ -341,14 +375,14 @@
     "eventSource": "官网新闻 + 学院公告",
     "altSources": [
       {
-        "label": "B站官方公告",
-        "value": "https://api.bilibili.com/x/polymer/web-dynamic/desktop/v1/feed/space?host_mid=441833336"
+        "label": "TapTap",
+        "value": "https://www.taptap.cn/app/173797/topic?type=official"
       }
     ],
     "eventAltSources": [
       {
-        "label": "B站官方公告",
-        "value": "https://api.bilibili.com/x/polymer/web-dynamic/desktop/v1/feed/space?host_mid=441833336"
+        "label": "TapTap",
+        "value": "https://www.taptap.cn/app/173797/topic?type=official"
       }
     ]
   },
@@ -599,8 +633,8 @@
   {
     "id": "hl-jp",
     "name": "碧蓝航线·日服",
-    "source": "官网公告（日服）",
-    "eventSource": "官网公告（日服）",
+    "source": "官网公告",
+    "eventSource": "官网公告",
     "altSources": [],
     "eventAltSources": []
   },
@@ -671,7 +705,12 @@
     "source": "Bwiki",
     "eventSource": "官方公告",
     "altSources": [],
-    "eventAltSources": []
+    "eventAltSources": [
+      {
+        "label": "TapTap",
+        "value": "https://www.taptap.cn/app/198294/topic?type=official"
+      }
+    ]
   },
   {
     "id": "pengpeng",
@@ -706,9 +745,14 @@
   {
     "id": "browndust2",
     "name": "棕色尘埃2·国际服",
-    "source": "bannerhistory.app（英文）",
+    "source": "官方公告（英文）",
     "eventSource": "",
-    "altSources": [],
+    "altSources": [
+      {
+        "label": "bannerhistory.app（英文）",
+        "value": "https://bannerhistory.app/en/bd2-pickup-history"
+      }
+    ],
     "eventAltSources": []
   },
   {

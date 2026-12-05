@@ -32,12 +32,14 @@ export function reconcile(previous, record, game, now) {
       for (const event of rows) {
         const title = String(event.show || event.title || '').trim();
         const { startTs, endTs } = event;
-        if (!title || !Number.isFinite(startTs) || !Number.isFinite(endTs) || endTs <= startTs || endTs < now - 30 * DAY || startTs > now + 120 * DAY) continue;
+        if (!title || (startTs !== null && !Number.isFinite(startTs)) || !Number.isFinite(endTs) || (startTs !== null && endTs <= startTs) || endTs < now - 30 * DAY || (startTs !== null && startTs > now + 120 * DAY)) continue;
         const identity = [side, event.phaseKey, title].join('|');
-        let existing = items.filter(x => x.identity === identity && !used.has(x.uid)).sort((a,b) => Math.abs(a.startTs-startTs) - Math.abs(b.startTs-startTs))[0];
+        const distance = x => startTs !== null && x.startTs !== null ? Math.abs(x.startTs-startTs) : Math.abs(x.endTs-endTs);
+        let existing = items.filter(x => x.identity === identity && !used.has(x.uid)).sort((a,b) => distance(a)-distance(b))[0];
         // A later rerun with the same title is a new occurrence, not a reschedule.
-        if (existing && Math.abs(existing.startTs-startTs) > 45 * DAY) existing = null;
-        const fields = { identity, side, title, gameId: game.id, gameName: game.name, startTs, endTs, raw: String(event.raw || row.raw || ''), stale: false };
+        if (existing && distance(existing) > 45 * DAY) existing = null;
+        const url = /^https:\/\//.test(row.url || '') ? row.url : '';
+        const fields = { identity, side, title, gameId: game.id, gameName: game.name, startTs, endTs, raw: String(event.raw || row.raw || ''), ...(url ? {url} : {}), stale: false };
         if (existing) {
           if (Object.keys(fields).some(k => existing[k] !== fields[k])) Object.assign(existing, fields, { sequence: existing.sequence + 1, modifiedAt: now });
         } else { existing = { ...fields, uid: randomUUID(), sequence: 0, modifiedAt: now }; items.push(existing); }
@@ -70,9 +72,9 @@ export function calendarEvents(subscription, profiles, now) {
     for (const item of availableItems(choice,profiles,now)) {
       if (!selectedItem(choice,item,subscription.preferences)) continue;
       const base = { ...item, summary: `${item.gameName} · ${item.title}` };
-      if (mode === 'range') events.push({ ...base, suffix: 'range' });
+      if (mode === 'range' && Number.isFinite(item.startTs)) events.push({ ...base, suffix: 'range' });
       else for (const [suffix, label, at] of [['start', '开始', item.startTs], ['end', '结束', item.endTs]]) {
-        if(mode==='end' && suffix==='start')continue;
+        if(!Number.isFinite(at) || (mode==='end' && suffix==='start'))continue;
         events.push({ ...base, suffix, summary: `${base.summary} · ${label}`, startTs: at, endTs: at });
       }
     }
@@ -85,7 +87,7 @@ export function renderCalendar(subscription, profiles, now) {
   for (const event of calendarEvents(subscription, profiles, now)) {
     lines.push('BEGIN:VEVENT', `UID:${event.uid}-${event.suffix}@gacha-calendar`, `DTSTAMP:${stamp(event.modifiedAt)}`, `LAST-MODIFIED:${stamp(event.modifiedAt)}`, `SEQUENCE:${event.sequence}`, `DTSTART:${stamp(event.startTs)}`);
     if (event.endTs > event.startTs) lines.push(`DTEND:${stamp(event.endTs)}`);
-    lines.push('SUMMARY:' + text(event.summary), 'DESCRIPTION:' + text([event.raw, event.stale ? '来源刷新失败，保留上次成功数据' : '', '排期以游戏公告为准'].filter(Boolean).join('\n')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    lines.push('SUMMARY:' + text(event.summary), 'DESCRIPTION:' + text([event.raw, event.url, event.stale ? '来源刷新失败，保留上次成功数据' : '', '排期以游戏公告为准'].filter(Boolean).join('\n')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';

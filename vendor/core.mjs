@@ -4,7 +4,7 @@
 		// 用途：缓存里记录"这份数据是哪版插件产出的"。更新插件后首次启动，据此**强制**刷新一次
 		// （不看自动刷新开关）——因为有些改动（悬停格式、来源地址、样式、解析器）不刷新就看不到效果。
 		// 写入时机见 engine-api.js 的 refresh()；判定见 60-helpers.js 的 autoRefreshPlan()。
-		const PLUGIN_VERSION = "0.15.1";
+		const PLUGIN_VERSION = "0.15.2";
 		//#endregion
 
 		//#region config
@@ -56,6 +56,31 @@
 			// 按钮轮播的范围（小时）：12 / 24 / 48 / 72，默认 72。老配置残留的 0 由 tickerRangeOf 归一。
 			// 这个键必须同时出现在 engine-head.js 的 CONFIG_KEYS 里（守卫见 test/cases-rule-lint.mjs）。
 			tickerHours: 72,
+			// **侧栏按钮文字**（2026-12-03 用户需求①）：默认「二游日历」。
+			// 只改**侧栏按钮**那一处 —— 面板内标题 / 设置页标题 / 宿主槽位 label（tooltip）仍用
+			// SETTINGS_SECTION_LABEL（80-shared-ui.js），不读这个键。空 / 全空白 / 超长 / 控制字符的
+			// 归一在 60-helpers.js 的 buttonTitleOf（设置页与按钮共用同一处，默认值就是这里的默认值）。
+			// 这个键必须同时出现在 engine-head.js 的 CONFIG_KEYS 与 src/index.js 的 schema 里
+			// （三处齐的守卫见 test/cases-sidebar-custom.mjs 与 test/cases-rule-lint.mjs）。
+			buttonTitle: "二游日历",
+			// **轮播格式模板**（2026-12-03 用户需求②，晚间改为变量写法；2026-12-04 变量名改 CamelCase）：
+			// 默认 "%Name% · %Status%"。模板里的 `%变量%` 由 60-helpers.js 的 tickerFormatVarsOf /
+			// tickerFormatApplyOf 展开（**变量名大小写不敏感**，老写法 %name% 仍可用）：
+			//   %Name% %Status% %StatusFull% %Game% %Side% %Kind% %Days% %Hours% %Mins% %Remain%
+			//   %Date% %Weekday% %Month% %Day% %Today% %StartTime% %EndTime% %StartClock% %EndClock%；
+			// 修饰符 `%Name%#8`（只留前 8 码点）/ `%Name%!`（去掉末尾括号内容与标点）。
+			// 默认模板的输出与旧版（名称 + " · " + 状态）**逐字相同**。归一在 tickerFormatOf
+			// （trim / 空 ⇒ 默认 / 超长截断 200 码点）；默认值必须与 60-helpers.js 的
+			// TICKER_FORMAT_DEFAULT 及 src/index.js 的 schema 逐字一致。
+			// 这个键必须同时出现在 engine-head.js 的 CONFIG_KEYS 与 src/index.js 的 schema 里
+			// （三处齐的守卫见 test/cases-sidebar-custom.mjs）。
+			tickerFormat: "%Name% · %Status%",
+			// **轮播文本正则替换 —— 高级（可选）**（2026-12-03 用户需求）：JSON 字符串
+			// `[{"find":"…","replace":"…"}]`，默认空串 = 不替换。正则作用于模板展开后的**整行**，
+			// 按顺序全局替换。解析 / 应用在 60-helpers.js（tickerRulesParseOf / tickerRuleApplyOf），
+			// 设置页只负责增删改；**不提供预设规则库**（第一版的按钮堆已被用户否掉）。
+			// 这个键必须同时出现在 engine-head.js 的 CONFIG_KEYS 与 src/index.js 的 schema 里。
+			tickerRules: "",
 			// 「到期提醒（送达）」总开关：**默认开**（用户 2026-10-27 认可"开箱即用"）。
 			// 真正的送达在宿主半边（src/index.js 的定时器 + 系统通知），面板只读写这个开关。
 			// 节点用**字符串**存（"72,24,6,2"），避开 array 值在设置表单里的兼容问题；
@@ -1005,7 +1030,9 @@
 		}
 		//#endregion
 
-		// 按设置中的排序（order: id 数组）重排；未设置时保持 SOURCES 顺序
+		// 按设置中的排序（order: id 数组）重排；未设置时保持 SOURCES 顺序。
+		// 新条目**不在客户端现场合并**：宿主启动时 migrateOrderOnce 把已存 order 补齐一次
+		// （贴默认前驱插入，见 65-remind.js 的 orderMergedWithDefaultsOf），这里只做纯排序。
 		function applyOrder(sources, order) {
 			if (!Array.isArray(order) || order.length === 0) return sources;
 			const byId = new Map(sources.map((s) => [s.id, s]));
@@ -1015,8 +1042,8 @@
 			return out;
 		}
 
-		// 把 order 补成"包含所有 id"的完整顺序（新条目按 allIds 顺序追加；与 applyOrder 的兜底同口径）。
-		// 设置页长按拖动时用它把"可能缺新条目"的已存 order 补齐，再交给 orderMoveTo。
+		// 把 order 补成"包含所有 id"的完整顺序（缺的新 id 补到末尾。只在拖动时做兜底；
+		// 配置里的 order 由宿主 migrateOrderOnce 负责补齐）。
 		function orderIdsComplete(order, allIds) {
 			const out = Array.isArray(order) ? order.slice() : [];
 			for (const id of allIds) if (!out.includes(id)) out.push(id);
@@ -1479,6 +1506,325 @@
 			return h > 0 ? h : DEFAULT_SETTINGS.tickerHours;
 		}
 
+		//#region 侧栏按钮自定义 + 轮播格式模板（2026-12-03，用户定；晚间改为变量写法）
+		// 需求（用户 2026-12-03 定，晚间的反馈推翻了第一版的「按钮堆预设」）：
+		//   ① **侧栏按钮文字**可自定义（默认「二游日历」）。只改**按钮**那一处 —— 面板内标题、
+		//      设置页标题、宿主槽位 label（tooltip）都仍是 SETTINGS_SECTION_LABEL，不受这个键影响；
+		//   ② 轮播每一行改成**格式模板**（像 PixPin「保存变量」那样）：一组 `%变量%` + 一个输入框，
+		//      不再给一堆预设按钮。默认模板 "%Name% · %Status%" 的输出与旧版逐字相同
+		//      （2026-12-04 起默认值改用 CamelCase 规范写法；老写法 %name% 仍可解析）；
+		//   ③ 正则替换降为「高级（可选）」：在模板展开之后按顺序作用于**整行**，默认空 = 不替换；
+		//   ④ 2026-12-04 凌晨用户反馈：变量名改 **CamelCase**（%Name% / %Status% …；解析仍
+		//      **大小写不敏感**，老写法 %name% 仍可用）、替换串里也能写 `%变量%`（同一套修饰符，
+		//      先按该格变量展开再做 replace）、变量说明默认折叠 + 实时预览、失焦不再先清草稿
+		//      （输入框瞬间弹回旧值 = 用户说的「卡一下」，见 84-settings-page.js 的 commit 注释）。
+		// 配置：
+		//   · buttonTitle  —— 字符串；空 / 全空白 / 非字符串 ⇒ 回落到 DEFAULT_SETTINGS.buttonTitle；
+		//   · tickerFormat —— 格式模板字符串；trim / 空 ⇒ 默认 / 超长截断 200 码点（见 tickerFormatOf）；
+		//   · tickerRules  —— JSON 字符串 `[{ "find": "…", "replace": "…" }]`，默认 ""（不替换）。
+		// 本区全是纯函数（零宿主依赖）：设置页 / 面板渲染 / 测试共用这一处，**不许**再抄第二份。
+		// ⚠️ 变量名**大小写不敏感**（规范写法 CamelCase、展示一律用大写形式；2026-12-04 用户反馈
+		//    「变量内的单词首字母要大写」，老写法 %name% 仍可用）、未知变量原样保留；
+		//    修饰符 `%Name%#8`（前 8 码点）/ `%Name%!`（去掉末尾括号内容与标点）。
+		// ⚠️ 正则一律 `new RegExp(find, "g")`（全局替换）。替换串是 JS 的 replace 语义，
+		//    所以 `$1` / `$2` 这类反向引用可用（如「名称与状态对调」）。
+		// ⚠️ 2026-12-04：**替换串里也能写 `%变量%`**（同一套 `#N` / `!` 修饰符）—— 先按这一格的
+		//    变量展开，再做 `String.replace`，`$1` 等反向引用照旧可用。例：find `^(.+) · (.+)$`、
+		//    replace `%Status% · %Name%`（= 把名称与状态对调，且大小写不敏感）。
+		// ⚠️ 用户手写正则有可能写坏（少个括号）或触发极端回溯：**解析时**丢弃编译不过的条目，
+		//    **应用时**单条抛错就跳过该条（不影响其它规则、更不能让侧栏按钮整个渲染不出来）。
+
+		// 按钮文字上限（码点）：侧栏按钮那一行实测只放得下约 16 个汉字，再长就是省略号，
+		// 所以在这里就截断 —— 设置页与按钮读同一份值，不会出现"设置里看着长、按钮上被截掉"。
+		// 按**码点**截断（Array.from），不按 UTF-16 单元切，免得 emoji / 生僻字被切成半个代理对。
+		const BUTTON_TITLE_MAX_CHARS = 16;
+
+		// 按钮文字归一：非字符串 ⇒ 默认；控制字符（C0 / DEL / C1）⇒ 空格；连续空白压一个；
+		// 去首尾空白；超长截到 16 码点；洗完为空 ⇒ 默认。
+		// 默认值取 DEFAULT_SETTINGS.buttonTitle（10-config.js 的**唯一**出处），这里不另抄字面量。
+		function buttonTitleOf(value) {
+			const fallback = DEFAULT_SETTINGS.buttonTitle;
+			if (typeof value !== "string") return fallback;
+			let title = value
+				.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
+				.replace(/\s+/g, " ")
+				.trim();
+			if (!title) return fallback;
+			const chars = Array.from(title);
+			if (chars.length > BUTTON_TITLE_MAX_CHARS) title = chars.slice(0, BUTTON_TITLE_MAX_CHARS).join("").trim();
+			return title || fallback;
+		}
+
+		// 轮播正则规则上限：再多设置页也放不下，按钮那一行也会变成"逐字替换游戏"。
+		const TICKER_RULES_MAX = 20;
+
+		// tickerRules 配置（JSON 字符串）→ 合法规则数组。**不抛**：配置写坏只表现为"不替换"。
+		//   合法条目 = { find: 非空且能 new RegExp(find, "g") 的字符串, replace: 字符串 }；
+		//   非法条目（find 空 / 正则编译失败 / replace 非字符串 / 不是普通对象）**静默丢弃**；
+		//   输入不是合法 JSON / 解析结果不是数组 / 不是字符串 ⇒ []；最多保留前 TICKER_RULES_MAX 条。
+		//   find **不 trim**（用户可能故意要匹配行首/行尾空格）；只要求 trim 后非空。
+		function tickerRulesParseOf(value) {
+			if (typeof value !== "string") return [];
+			let parsed;
+			try {
+				parsed = JSON.parse(value);
+			} catch {
+				return [];
+			}
+			if (!Array.isArray(parsed)) return [];
+			const out = [];
+			for (const entry of parsed) {
+				if (out.length >= TICKER_RULES_MAX) break;
+				if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+				const find = typeof entry.find === "string" ? entry.find : "";
+				const replace = typeof entry.replace === "string" ? entry.replace : null;
+				if (!find.trim() || replace === null) continue;
+				try {
+					new RegExp(find, "g");
+				} catch {
+					continue;
+				}
+				out.push({ find, replace });
+			}
+			return out;
+		}
+
+		// 按顺序把规则应用到一行文本上：每条都 `new RegExp(find, "g")` 全局替换一次。
+		// 返回新字符串（不改入参）；空规则 / 脏输入原样返回。单条规则抛错（极端正则）⇒ 跳过该条。
+		// 第 3 参 vars = 这一格的变量表（可选）：给了就先按**同一套变量 / 修饰符**展开 replace，
+		// 再做替换 —— 例：find `^(.+) · (.+)$`、replace `%Status% · %Name%`。
+		// `$1` 等 JS 反向引用不受影响（变量展开不碰 `$`）；未知变量在替换串里原样保留。
+		function tickerRuleApplyOf(text, rules, vars) {
+			const src = typeof text === "string" ? text : (text == null ? "" : String(text));
+			if (!Array.isArray(rules) || rules.length === 0) return src;
+			let out = src;
+			for (const rule of rules) {
+				if (!rule || typeof rule !== "object") continue;
+				const find = typeof rule.find === "string" ? rule.find : "";
+				const replace = typeof rule.replace === "string" ? rule.replace : "";
+				if (!find) continue;
+				try {
+					out = out.replace(new RegExp(find, "g"), tickerFormatExpandOf(replace, vars));
+				} catch {
+					// 单条规则坏了就跳过（下一轮配置修好即可），绝不让整行/整个按钮不渲染
+				}
+			}
+			return out;
+		}
+
+// ── 轮播格式模板（2026-12-03 晚，用户定）────────────────────────────────────
+		// 语义 = PixPin「保存变量」那种对话框：一个格式输入框 + 一组只读的变量说明，
+		// 不再给一堆预设按钮。模板里写 `%变量%`，渲染时展开成这一格的数据。
+		// 变量（值都是字符串；未知 / 不适用 ⇒ 空串；时间类一律按**本机时区**格式化）：
+		//   %Name%       卡池/活动名称（回退链与 tickerCaptionOf 一致：title → name → gameId）
+		//   %Status%     状态（「3 天」「今天开池」…，与按钮那一份逐字相同，不带「还剩」）
+		//   %StatusFull% 完整状态（结束方向带「还剩」，读屏/悬停那一份）
+		//   %Game%       游戏名（item.name）
+		//   %Side%       「卡池」/「活动」（其它 ⇒ 空串）
+		//   %Kind%       「开始」/「结束」（其它 ⇒ 空串）
+		//   %Days% / %Hours% / %Mins%  剩余天 / 时 / 分（**数字串**；结束方向按 endTs-now 拆，
+		//                开始方向与已结束 ⇒ 空串）
+		//   %Remain%     剩余合计（「3天2时」「45分」；结束方向，开始方向 ⇒ 空串）
+		//   %Date%       今天日期 MM-DD；%Month% / %Day% 今天的月 / 日（两位数字串）
+		//   %Weekday%    今天星期（周一 … 周日）
+		//   %Today%      这一格指向的那天相对今天（今天 / 明天 / N 天后；与 %Status% 同一口径）
+		//   %StartTime% / %EndTime%    开始 / 结束时刻 MM-DD HH:MM（item.startTs / item.endTs）
+		//   %StartClock% / %EndClock%  开始 / 结束时刻 HH:MM
+		// 修饰符（紧跟在变量后面）：
+		//   %Name%#8     只保留前 8 个**码点**（不按 UTF-16 单元切，emoji / 生僻字不会被切一半）
+		//   %Name%!      去掉末尾括号内容（全角（）、半角()）与末尾标点（，,。.、；;：:…~～），再 trim
+		// ⚠️ 变量名**大小写不敏感**（%Name% / %name% / %NAME% 等价；规范展示一律用大写/CamelCase），
+		//    未知变量**原样保留** —— 用户写错一个变量时能一眼看出来，而不是被悄悄吞成空串。
+		// ⚠️ 模板是用户自由文本：没有变量的纯文本模板照原样输出（可以只写「二游日历」）。
+		// 默认模板用 **CamelCase 规范写法**（2026-12-04 用户反馈：变量内单词首字母要大写；
+		// 解析大小写不敏感 ⇒ 老配置里存的 "%name% · %status%" 输出逐字相同）。
+		const TICKER_FORMAT_DEFAULT = "%Name% · %Status%";
+		// 模板长度上限（码点）：侧栏按钮那一行放不下长文，也防止配置里塞进一整篇文章。
+		const TICKER_FORMAT_MAX_CHARS = 200;
+		// `%变量%` + 可选修饰符（#N 或 !）。只认字母开头的变量名（与变量表一致），
+		// 其余 `%…%` 保持原样（未知变量原样保留）。#N 用 (?!\d) 卡住位数：
+		// `%name%#1234` 不会被截成「前 123 个码点 + 剩一个 4」，而是整段当未知修饰符原样留在行里。
+		const TICKER_FORMAT_VAR_RE = /%([A-Za-z][A-Za-z0-9]*)%(#([0-9]{1,3})(?!\d)|!)?/g;
+
+		// tickerFormat 配置的归一：非字符串 / 空 / 全空白 ⇒ 默认模板；trim；超长截到 200 码点。
+		// 设置页显示与按钮渲染读**同一处**，避免"设置里看着一个样、按钮上另一个样"。
+		function tickerFormatOf(value) {
+			if (typeof value !== "string") return TICKER_FORMAT_DEFAULT;
+			const chars = Array.from(value.trim());
+			if (chars.length === 0) return TICKER_FORMAT_DEFAULT;
+			if (chars.length > TICKER_FORMAT_MAX_CHARS) return chars.slice(0, TICKER_FORMAT_MAX_CHARS).join("").trim() || TICKER_FORMAT_DEFAULT;
+			return chars.join("");
+		}
+
+		// 毫秒 → { days, hours, mins }（全部向下取整；非正数 / 非有限值 ⇒ null = 不适用）。
+		// 与 tickerSpanText 的区别：那是"一句话只剩多久"（≥1 天只报天数），这里是**零件**，
+		// 供用户自己拼「3天2时」这种更细的格式。
+		function tickerRemainOf(ms) {
+			const t = Number(ms);
+			if (!Number.isFinite(t) || t <= 0) return null;
+			const days = Math.floor(t / 86400000);
+			const hours = Math.floor((t % 86400000) / 3600000);
+			const mins = Math.floor((t % 3600000) / 60000);
+			return { days, hours, mins };
+		}
+
+		// { days, hours, mins } → 「3天2时」/「3天」/「2时30分」/「45分」。
+		// 只拼**非零**的尾段（3 天整不写成「3天0时」）；不足 1 分钟按「1分」兜底（与 tickerSpanText 同口径）。
+		function tickerRemainTextOf(parts) {
+			const days = Number(parts && parts.days) || 0;
+			const hours = Number(parts && parts.hours) || 0;
+			const mins = Number(parts && parts.mins) || 0;
+			if (days > 0) return days + "天" + (hours > 0 ? hours + "时" : "");
+			if (hours > 0) return hours + "时" + (mins > 0 ? mins + "分" : "");
+			return Math.max(1, mins) + "分";
+		}
+
+		// `!` 修饰符：去掉**末尾**的括号内容与标点，再 trim。循环处理，直到不再变化
+		//（「原神（限时）…」先掉省略号、再掉括号 —— 一次只删一层会留下半个尾巴）。
+		function tickerStripTailOf(text) {
+			let out = String(text == null ? "" : text).trim();
+			for (;;) {
+				const next = out
+					.replace(/(?:[（(][^（）()]*[）)])+$/, "")
+					.replace(/[，,。.、；;：:…~～]+$/, "")
+					.trim();
+				if (next === out) return out;
+				out = next;
+			}
+		}
+
+		// 两位数字补齐（日期 / 时钟片段用；不依赖 Intl —— 侧栏按钮在渲染热路径上，且
+		// Date#getMonth 等本来就按**本机时区**取值）。
+		function tickerPad2Of(n) {
+			return n < 10 ? "0" + n : String(n);
+		}
+
+		// 星期名（周日 … 周六，与 Date#getDay 的下标对齐）。
+		const TICKER_WEEKDAY_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+		// 时间戳 → 本机时区的日期 / 时钟片段；取不到（null / 空串 / 非有限值 / ≤0）⇒ null，
+		// 调用方据此给空串（契约：取不到 ⇒ 空串，绝不编一个 1970 年的日期）。
+		function tickerClockPartsOf(ts) {
+			if (ts == null || ts === "") return null;
+			const t = Number(ts);
+			if (!Number.isFinite(t) || t <= 0) return null;
+			const d = new Date(t);
+			if (!Number.isFinite(d.getTime())) return null;
+			return {
+				month: tickerPad2Of(d.getMonth() + 1),
+				day: tickerPad2Of(d.getDate()),
+				hour: tickerPad2Of(d.getHours()),
+				minute: tickerPad2Of(d.getMinutes()),
+				weekday: TICKER_WEEKDAY_NAMES[d.getDay()]
+			};
+		}
+
+		// 变量表查找：**大小写不敏感**。先精确命中（快路径），再忽略大小写扫一遍；
+		// 都找不到 ⇒ undefined（调用方据此把 `%未知变量%` 原样保留）。
+		function tickerVarOf(vars, key) {
+			if (!vars || typeof vars !== "object") return undefined;
+			if (Object.prototype.hasOwnProperty.call(vars, key)) return vars[key];
+			const lower = key.toLowerCase();
+			for (const k of Object.keys(vars)) {
+				if (k.toLowerCase() === lower) return vars[k];
+			}
+			return undefined;
+		}
+
+		// 用 vars 展开一段文本里的 `%变量%`（大小写不敏感；未知变量连同修饰符原样保留），
+		// 再按修饰符截断 / 去尾巴。**不做**"空模板 ⇒ 默认模板"的兜底（那是 tickerFormatApplyOf 的事）——
+		// 正则替换串为空串是有意义的（= 删除）。
+		function tickerFormatExpandOf(text, vars) {
+			const src = typeof text === "string" ? text : (text == null ? "" : String(text));
+			return src.replace(TICKER_FORMAT_VAR_RE, (whole, key, mod, digits) => {
+				const raw = tickerVarOf(vars, key);
+				if (raw === undefined) return whole;   // 未知变量原样保留
+				let out = raw == null ? "" : String(raw);
+				if (mod === "!") out = tickerStripTailOf(out);
+				else if (digits !== undefined) out = Array.from(out).slice(0, Number(digits)).join("");
+				return out;
+			});
+		}
+
+		// 用 vars 展开模板。替换 `%变量%`（**大小写不敏感**；未知变量连同修饰符原样保留），
+		// 再按修饰符截断 / 去尾巴。空模板 / 非字符串 ⇒ 用 TICKER_FORMAT_DEFAULT。
+		// 纯文本模板（没有变量）也照原样输出 —— 模板是用户自由写的。
+		function tickerFormatApplyOf(template, vars) {
+			const src = typeof template === "string" ? template : "";
+			const tpl = src.trim() ? src : TICKER_FORMAT_DEFAULT;
+			const out = tickerFormatExpandOf(tpl, vars);
+			// 默认模板 + 状态为空时的收口：旧版 status 恒非空，这里只是防御 ——
+			// 不留下悬空的「名称 · 」（契约：默认模板下状态空 ⇒ 只输出名称）。
+			// 比较**大小写不敏感**：老配置存的 "%name% · %status%" 与新默认 "%Name% · %Status%"
+			// 是同一个模板（2026-12-04），两种写法都不能留悬空分隔符。
+			if (tpl.toLowerCase() === TICKER_FORMAT_DEFAULT.toLowerCase()) {
+				const status = tickerVarOf(vars, "Status");
+				if (!String(status == null ? "" : status)) {
+					const name = tickerVarOf(vars, "Name");
+					return String(name == null ? "" : name);
+				}
+			}
+			return out;
+		}
+
+		// 一条轮播条目的**变量表**（tickerFormatApplyOf 的输入）。
+		// 键一律用**规范 CamelCase**（2026-12-04 用户反馈：变量内的单词首字母要大写；
+		// 查找端大小写不敏感，所以 `%name%` 这类老模板仍然可用）。
+		// 名称 / 状态直接复用 tickerCaptionOf（按钮那一行的口径只有那一处），其余从 item 上取：
+		//   · Game  = item.name（游戏名）
+		//   · Side  = item.side === "gacha" ? 卡池 : item.side === "event" ? 活动 : 空
+		//   · Kind  = item.kind === "start" ? 开始 : item.kind === "end" ? 结束 : 空
+		//   · 剩余三件套 / 合计只在**结束方向**有值（开始方向按契约留空串）
+		//   · 时间类（Date / Weekday / Month / Day / Today / StartTime / EndTime / StartClock /
+		//     EndClock）一律按**本机时区**格式化；取不到时刻 ⇒ 空串。
+		function tickerFormatVarsOf(item, nowTs) {
+			const it = item || {};
+			const cap = tickerCaptionOf(it, nowTs);
+			const isStart = it.kind === "start";
+			const remain = !isStart && it.kind === "end" ? tickerRemainOf(Number(it.endTs) - Number(nowTs)) : null;
+			const nowParts = tickerClockPartsOf(nowTs);
+			const startParts = tickerClockPartsOf(it.startTs);
+			const endParts = tickerClockPartsOf(it.endTs);
+			// %Today% 取的是这一格**真正指向的那一天**（结束方向 = endTs、开始方向 = startTs），
+			// 走与 %Status% 同一个 tickerDayWord（今天 / 明天 / N 天后）。
+			const dueTs = it.kind === "end" ? it.endTs : isStart ? it.startTs : null;
+			const dueT = dueTs == null || dueTs === "" ? NaN : Number(dueTs);
+			const dueWord = Number.isFinite(dueT) && dueT > 0 ? tickerDayWord(dueT, nowTs) : "";
+			return {
+				Name: cap.name,
+				Status: cap.status,
+				StatusFull: cap.statusFull,
+				Game: typeof it.name === "string" ? it.name : "",
+				Side: it.side === "gacha" ? "卡池" : it.side === "event" ? "活动" : "",
+				Kind: isStart ? "开始" : it.kind === "end" ? "结束" : "",
+				Days: remain ? String(remain.days) : "",
+				Hours: remain ? String(remain.hours) : "",
+				Mins: remain ? String(remain.mins) : "",
+				Remain: remain ? tickerRemainTextOf(remain) : "",
+				Date: nowParts ? nowParts.month + "-" + nowParts.day : "",
+				Weekday: nowParts ? nowParts.weekday : "",
+				Month: nowParts ? nowParts.month : "",
+				Day: nowParts ? nowParts.day : "",
+				Today: dueWord,
+				StartTime: startParts ? startParts.month + "-" + startParts.day + " " + startParts.hour + ":" + startParts.minute : "",
+				EndTime: endParts ? endParts.month + "-" + endParts.day + " " + endParts.hour + ":" + endParts.minute : "",
+				StartClock: startParts ? startParts.hour + ":" + startParts.minute : "",
+				EndClock: endParts ? endParts.hour + ":" + endParts.minute : ""
+			};
+		}
+
+		// 设置页「实时预览」用的纯函数（2026-12-04 用户需求）：不写设置、不碰宿主、无副作用。
+		// 输入 = 正在编辑的模板（未归一也行，内部按 tickerFormatOf 归一）/ 规则数组（未清洗也行，
+		// 坏条目跳过）/ 一组变量；输出 = 展开模板、再按顺序过规则之后的**整行**。
+		// 与真实渲染同一条链（tickerFormatOf → tickerFormatApplyOf → tickerRuleApplyOf），
+		// 所以预览看到的就是按钮上会显示的，不另写一份"预览口径"。
+		function tickerFormatPreviewOf(format, rules, vars) {
+			const table = vars && typeof vars === "object" ? vars : {};
+			const text = tickerFormatApplyOf(tickerFormatOf(format), table);
+			return tickerRuleApplyOf(text, Array.isArray(rules) ? rules : [], table);
+		}
+		//#endregion
+
 		// 从候选里挑出该轮播的：按紧迫度升序（同刻保持输入顺序），每条补 kind 与 dueMs。
 		// 候选由 81-schedule-model.js 的 tickerItemsOf 组装（已把落盘文本换成绝对窗口）；轮播不分游戏。
 		function tickerPickOf(items, nowTs, tickerHours) {
@@ -1563,20 +1909,49 @@
 		//     悬停/aria-label 用它，按钮渲染用 text —— 两处只有这一个词不同，其余同源。
 		// ⚠️ 状态 0（"原按钮外观"：日历图标 + 「二游日历」）**不**在这里 —— 那是渲染层的事；
 		//    本函数只负责"每格一条轮播条目"，所以没有可轮播的条目时返回 []（⇒ 只有状态 0、不滚动）。
-		function tickerSlidesOf(items, nowTs) {
+		//
+		// ── 第 3 参 opts（2026-12-03，用户需求②；晚间改成变量模板）────────────────────────
+		// opts = { format, rules }：
+		//   · format —— 格式模板（tickerFormat 配置过 tickerFormatOf 归一；缺省 / 脏值 ⇒ 默认模板）。
+		//     用 tickerFormatVarsOf 取这一格的变量，再 tickerFormatApplyOf 展开；
+		//   · rules  —— 可选的正则替换数组（tickerRules 经 tickerRulesParseOf 解析）。
+		//     在模板展开**之后**按顺序作用于**整行**（见 tickerRuleApplyOf）；替换串里的
+		//     `%变量%` 也按这一格的变量表展开（2026-12-04）。缺省 / 非数组 ⇒ 不替换。
+		// 语义要点：
+		//   · **默认模板 + 无规则 ⇒ 输出与旧版（名称 + " · " + 状态）逐字相同**：对象不多出任何键，
+		//     golden 可直接钉；`text` 与这条"旧默认行"相同 ⇒ 不标记；
+		//   · 模板 / 规则让这一行与旧默认行不同 ⇒ `textChanged: true`，渲染层改用一个盒子显示整行
+		//     （不再拆「名称 / 状态」两段）；
+		//   · ariaText = **同一模板**但 `%status%` 换成 statusFull（读屏要完整句子：「还剩 3 天」），
+		//     再应用同一组规则；不传 format 时与旧 ariaText 逐字相同。
+		// ⚠️ 旧版第 3 参是 rules 数组；现在传数组会被当成"脏 opts"忽略（默认模板 + 不替换），
+		//    全仓只有 83 一处调用并已同步改成对象（见 test/cases-sidebar-custom.mjs）。
+		function tickerSlidesOf(items, nowTs, opts) {
 			if (!Array.isArray(items)) return [];
+			const o = opts && typeof opts === "object" ? opts : {};
+			const format = tickerFormatOf(o.format);
+			const ruleList = Array.isArray(o.rules) ? o.rules : [];
 			return items.filter(Boolean).map((it) => {
-				const cap = tickerCaptionOf(it, nowTs);
-				return {
+				const vars = tickerFormatVarsOf(it, nowTs);
+				// 规则的第 3 参 = 这一格的变量表：替换串里的 `%变量%` 也按它展开（2026-12-04）。
+				const text = tickerRuleApplyOf(tickerFormatApplyOf(format, vars), ruleList, vars);
+				// 旧默认行（默认模板在**同一份变量**上的输出）—— 用来判定"这一格是否被改过"。
+				const baseline = tickerFormatApplyOf(TICKER_FORMAT_DEFAULT, vars);
+				const textChanged = text !== baseline;
+				// 读屏 / 悬停那一份 = 同一模板，但 %Status% 取完整句（「还剩 3 天」）；规则用同一份变量展开。
+				const ariaVars = { ...vars, Status: vars.StatusFull };
+				const slide = {
 					gameId: String(it.gameId || it.id || ""),
 					gameIcon: String(it.gameIcon || ""),
 					gameName: String(it.name || ""),
-					itemName: cap.name,
-					statusText: cap.status,
-					text: cap.text,
-					ariaText: cap.ariaText,
+					itemName: vars.Name,
+					statusText: vars.Status,
+					text,
+					ariaText: tickerRuleApplyOf(tickerFormatApplyOf(format, ariaVars), ruleList, ariaVars),
 					kind: String(it.kind || "")
 				};
+				if (textChanged) slide.textChanged = true;
+				return slide;
 			});
 		}
 
@@ -2105,8 +2480,117 @@
 			"browndust2": "Asia/Seoul",
 			// 2026-11-15 第五批：4 款 bwiki 游戏（站点 siteinfo `timezone=Asia/Shanghai`，内容中文 ⇒ UTC+8）
 			"crashfever": "Asia/Tokyo",
-			"gwdz": "Asia/Shanghai"
+			"gwdz": "Asia/Shanghai",
+			// 2026-12-03：崩坏：因缘精灵（米游社公告）/ 星布谷地（米游社资讯 + 官网内容中台）—— 国服墙钟 UTC+8
+			"hna": "Asia/Shanghai",
+			"planet": "Asia/Shanghai",
+			// 2026-12-03：不完全燃烧（占位：官网静态 JSON CDN，国服墙钟 UTC+8）
+			"bnb": "Asia/Shanghai"
 		};
+		// 内置条目的 **SOURCES 顺序**（id 副本）。宿主 migrateOrderOnce 用它决定「缺的新条目贴哪个默认邻居」，
+		// 所以**必须是 SOURCES 的顺序**（REMIND_TZ_BY_ID 是按接入批次分组写的，键序 != 默认顺序）；
+		// 与 SOURCES 逐项一致的守卫见 cases-filter（迁移那一段）。
+		function remindSourceIdsOf() {
+			return [
+				"genshin",
+				"hsr",
+				"zzz",
+				"bh3",
+				"bh2",
+				"wd",
+				"hna",
+				"planet",
+				"wuwa",
+				"zspms",
+				"bnb",
+				"uma-jp",
+				"uma-global",
+				"uma-tw",
+				"uma-kr",
+				"pcr-jp",
+				"pcr-tw",
+				"gbf",
+				"uma-cn",
+				"bandori",
+				"ournotes",
+				"ournotes-global",
+				"yslz",
+				"wxnn",
+				"nikki4",
+				"p5x",
+				"nte",
+				"tof",
+				"hlr",
+				"yys",
+				"gakumas",
+				"shinycolors",
+				"millisita",
+				"deresute",
+				"shanison",
+				"pjsk",
+				"pjsk-tc",
+				"pjsk-kr",
+				"ba-cn",
+				"ba-global",
+				"ba-jp",
+				"arknights",
+				"endfield",
+				"fgo",
+				"fgo-jp",
+				"promilia",
+				"promilia-global",
+				"hl",
+				"hl-jp",
+				"crashfever",
+				"gwdz",
+				"kancolle",
+				"czn",
+				"wuhuamixin",
+				"kedr",
+				"bjhl",
+				"wqmt",
+				"pengpeng",
+				"cytq",
+				"browndust2",
+				"reso",
+				"stellasora",
+				"gf2",
+				"r1999",
+				"gachaparty",
+				"ddlezj"
+			];
+		}
+
+		// 「用户已存顺序」与「默认顺序」的合并（**只给宿主的一次性迁移用**，客户端渲染期不再合并）：
+		//   已存 id 保持相对顺序；缺的新 id 贴「默认顺序里紧挨着它前面的那个已落位条目」插入
+		//   （没有前驱 ⇒ 插到首个默认后继之前）；order 里的非内置 id（自定义条目）原样保留在原位。
+		// 宿主 migrateOrderOnce 用它把已存 order 补齐后写回配置，之后客户端 applyOrder 只做纯排序。
+		function orderMergedWithDefaultsOf(order, ids) {
+			const idx = new Map(ids.map((id, i) => [id, i]));
+			const out = Array.isArray(order) ? order.slice() : [];
+			const placed = new Set(out.filter((id) => idx.has(id)));
+			for (let i = 0; i < ids.length; i++) {
+				const id = ids[i];
+				if (placed.has(id)) continue;
+				let pred = -1;
+				for (const oid of out) {
+					const oi = idx.get(oid);
+					if (oi !== undefined && oi < i && oi > pred) pred = oi;
+				}
+				let at;
+				if (pred >= 0) {
+					at = out.indexOf(ids[pred]) + 1;
+				} else {
+					at = out.length;
+					for (let k = 0; k < out.length; k++) {
+						if (idx.get(out[k]) > i) { at = k; break; }
+					}
+				}
+				out.splice(at, 0, id);
+				placed.add(id);
+			}
+			return out;
+		}
 		// 状态键 / 档期文本的两条形态（正则只在这里写一次）
 		const REMIND_KEY_RE = /^[^|]+\|[^|]+\|(?:end|start)\|\d+$/;
 		const REMIND_PART_RE = /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?$/;
@@ -2345,6 +2829,9 @@
 		// **至少一侧（url / eventUrl）未配置**的条目，恰为下面这 9 条（按字母序）；
 		// cytq（炽焰天穹）两侧都有来源 ⇒ 恢复出厂展示，不再在这张表里。
 		const REMIND_DEFAULT_HIDDEN_IDS = [
+			"bnb",
+			"hna",
+			"planet",
 			"browndust2",
 			"crashfever",
 			"ddlezj",
@@ -2901,6 +3388,7 @@
 		//              见 92-dsh-env.js / src/index.js；只有闪耀暖暖卡池侧用，2026-11-18）
 		//   storage:   { get(key), set(key, value) }      —— 配置与缓存都走它（键名见 CONFIG_KEYS）
 		//   now:       () => 毫秒时间戳（可注入 → 单测能固定时间）
+		//   calendar:  true ⇒ 日历事实数组保留未来期与兑换阶段（支持的来源），默认保持当期面板语义
 		//   timer:     { setTimeout, clearTimeout }（可选；不传就用宿主全局的）
 		// 硬约束（交接文档 §13.3）：core 内部不得出现 window / document / Node API / 直接 fetch /
 		// 直接 Date.now —— 全部经 15-env.js 的 coreEnv。违反此约束会让 Android/iOS/鸿蒙 无法嵌入。
@@ -2929,7 +3417,7 @@ export function createEngine(env) {
 			//    一个请求都不给它发**。表现就是用户报的"勾了 p5x、点刷新，这条不刷新"。
 			//    受影响的正是全部 `defaultHidden` 条目（历史上是 6 个：p5x / czn / ournotes /
 			//    ddlezj / ournotes-global / bh3；2026-10-03 起 p5x 改为出厂可见，2026-11-19 起
-			//    出厂隐藏 = 至少一侧未配置的 9 条，cytq 已恢复出厂展示）。
+			//    出厂隐藏 = 至少一侧未配置的 10 条 + 用户指定默认不展示的 hna / planet（2026-12-03），cytq 已恢复出厂展示）。
 			//    防回归见 test/cases-rule-lint.mjs 的「DEFAULT_SETTINGS 的键必须都在 CONFIG_KEYS 里」。
 			const CONFIG_KEYS = [
 				"order", "hidden", "shown", "removed", "customEntries", "customUrls", "customEventUrls", "gameColors",
@@ -2947,6 +3435,11 @@ export function createEngine(env) {
 				// remindMigrated：提醒白名单 → 取消列表 的一次性迁移标记（默认 false），引擎同样不消费它，
 				// 但必须成套（否则设置页写了、面板读不到；守卫见 test/cases-ticker.mjs）。
 				"autoRefresh", "refreshMinutes", "refreshMigrated", "tickerOn", "tickerHours",
+				// buttonTitle / tickerFormat / tickerRules：侧栏按钮文字自定义 + 轮播格式模板
+				// + 高级（可选）的整行正则替换（2026-12-03）。面板侧读设置快照渲染，引擎本身
+				// 不消费它们；但按契约三个键必须成套列在这里
+				// （DEFAULT_SETTINGS 有 ⇒ 这里也要有，否则守卫红）。
+				"buttonTitle", "tickerFormat", "tickerRules",
 				"remindOffGames", "remindMigrated",
 				"remindOn", "remindEndNodes", "remindStartNodes",
 				// notifyName：通知身份名（应用名，默认「二游日历」）。设置页那一行窄输入框写它，
@@ -5115,6 +5608,190 @@ export function createEngine(env) {
 			if (permanentCount > 0) lines.push(permanentLine(permanentCount));
 			return lines.join("\n");
 		}
+
+// 日历公告：只读取官方 TapTap 公开网页；全文与宿主核验的图片文字走同一日期解析器。
+// 不把列表的 200 字摘要当全文，不访问 webapi，不推算“维护后”的实际开服时刻。
+
+function announcementOfficial(m, appId) {
+	return !!m && m.is_official === true && String(m.group && m.group.app_id) === String(appId);
+}
+
+function announcementPosts(html, appId) {
+	const box = ns_taptap_topicListOf(ns_taptap_topicDataOf(html));
+	if (!box) throw new Error("taptap-topic:no-post");
+	const posts = box.list.map(x => x && x.moment).filter(m => announcementOfficial(m, appId) && m.topic && /^\d+$/.test(String(m.id_str)));
+	if (box.list.length && !posts.length) throw new Error("taptap-list:official-mismatch");
+	return posts;
+}
+
+function announcementDetail(html, id, appId) {
+	const data = ns_taptap_topicDataOf(html), seen = new Set();
+	let moment = null;
+	function walk(v, depth) {
+		if (!v || typeof v !== "object" || depth > 8 || seen.has(v)) return;
+		seen.add(v);
+		if (v.topic && String(v.id_str) === String(id)) moment = v;
+		for (const k of Object.keys(v)) walk(v[k], depth + 1);
+	}
+	walk(data, 0);
+	if (!announcementOfficial(moment, appId)) throw new Error("taptap-detail:official-mismatch");
+	// 只切主帖的富文本容器，评论、推荐与侧栏不进入正文。
+	const body = hlrDivOf(html, 'class="tap-rich-content__wrapper moment-detail__module-space"');
+	if (!body) throw new Error("taptap-detail:no-body");
+	const lines = [];
+	for (const m of body.matchAll(/<div\b[^>]*class="[^"]*\btap-rich-content__row-paragraph\b[^"]*"[^>]*>([\s\S]*?)<\/div>/g)) {
+		const line = decodeEntities(m[1].replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]*>/g, "")).trim();
+		if (line) lines.push(line);
+	}
+	const images = (moment.topic.images || []).map(x => ({url: x.original_url || x.url, width: Number(x.width), height: Number(x.height)}))
+		.filter(x => /^https:\/\/[^/]+\.tapimg\.com\//.test(x.url || ""));
+	return {title: decodeEntities(moment.topic.title || ""), text: lines.join("\n"), images,
+		publishTime: Number(moment.publish_time || moment.created_time) * 1000,
+		url: NS_TAPTAP_TOPIC_MOMENT_URL + id};
+}
+
+// 完整日期或省略年份的月日；钟点必须明确，只有起点允许“更新后”。
+function announcementWindows(line, publishedAt, tz) {
+	const hint = sourceWallParts(publishedAt, tz);
+	if (!hint || !Number.isFinite(hint.y)) return [];
+	const point = '(?:(20\\d{2})年\\s*)?(\\d{1,2})月\\s*(\\d{1,2})日\\s*(?:(\\d{1,2})[:：](\\d{2})|((?:版本)?(?:更新|维护|开服)后))';
+	const re = new RegExp(point + '\\s*[-—–~～至]\\s*' + point, 'g');
+	const rows = [];
+	for (const m of String(line).matchAll(re)) {
+		let sy = Number(m[1]) || hint.y, sm = Number(m[2]), sd = Number(m[3]);
+		if (!m[1] && sm < hint.mo - 6) sy++;
+		if (!m[1] && sm > hint.mo + 6) sy--;
+		const em = Number(m[8]), ed = Number(m[9]);
+		const ey = Number(m[7]) || sy + (em < sm ? 1 : 0);
+		function instant(y, mo, d, h, mi) {
+			if (mo < 1 || mo > 12 || d < 1 || h == null || Number(h) > 23 || Number(mi) > 59) return null;
+			const date = new Date(Date.UTC(y, mo - 1, d));
+			if (date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+			return sourceInstant(y, mo, d, Number(h), Number(mi), tz);
+		}
+		const startTs = m[6] ? null : instant(sy, sm, sd, m[4], m[5]);
+		const endTs = instant(ey, em, ed, m[10], m[11]);
+		if (instant(sy, sm, sd, 0, 0) == null) continue;
+		if (endTs == null || (!m[6] && startTs == null) || (startTs != null && startTs >= endTs)) continue;
+		rows.push({startTs, endTs, raw: m[0]});
+	}
+	return rows;
+}
+
+function announcementName(text) {
+	const quoted = [...String(text).matchAll(/「([^」]{2,60})」|【([^】]{2,60})】|\[([^\]]{2,60})\]/g)].map(m => m[1] || m[2] || m[3]);
+	return quoted.find(x => !/^(?:预告|公告|更新公告|学院公告|活动时间|活动说明|活动内容|客服反馈|官方网站|官方微博|官方微信公众号)$/.test(x)) || "";
+}
+
+function announcementRows(post, tz) {
+	const rows = [], lines = String(post.text || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+	let name = announcementName(post.title), kind = "event", parent = null, blocked = false;
+	const season = String(post.title).match(/」(上半赛季|下半赛季)/);
+	if (name && season) name += season[1];
+	if (/更新公告|学院公告|停服维护/.test(post.title)) name = "";
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index];
+		// 公告末尾的关注抽奖、兑换码、预热视频日期不能成为游戏排期。
+		if (/抽奖|评论本帖|兑换码|礼包码|影像坐标|客服反馈|官方网站|官方微博|官方微信公众号/.test(line)) blocked = true;
+		const heading = line.match(/^[⭐★◆✦\s]*【([^】]+)】\s*$/);
+		const quotedName = announcementName(line);
+		const namedActivity = quotedName && (/(?:主题活动|限时活动|活动开启|联动追踪|限时契约|限时寻访|限时画廊|限时开放|全新活动)/.test(line) || (/^[❖◆★⭐\s]*[「【\[]/.test(line) && /周期挑战|常驻风格轮替|上新/.test(line))) && !/抽奖|关注|评论/.test(line);
+		if (heading || namedActivity) {
+			name = heading ? heading[1] : quotedName;
+			kind = /追踪|契约|寻访|画廊/.test(line) && !/礼包/.test(line) ? "gacha" : "event";
+			parent = null;
+			blocked = /更新时间|系统修复|系统更新|更新须知|优化调整|维护补偿/.test(name);
+		}
+		if (blocked || !name) continue;
+		if (/^\[[^\]]+\]$/.test(line)) name = line.slice(1, -1);
+		// 同段明确写明画廊/卡池的窗口属于卡池，不污染活动订阅。
+		if (/画廊.*卡池|卡池复刻|绘卷画廊/.test(line) && announcementWindows(line, post.publishTime, tz).length) kind = "gacha";
+		if (parent && /获取概率提升/.test(line)) {
+			for (const m of line.matchAll(/(?:在|画廊)\[([^\]]+)\]/g)) {
+				rows.push({...parent, name: m[1], kind: "gacha", phase: undefined});
+			}
+		}
+		const windows = announcementWindows(line, post.publishTime, tz);
+		for (const window of windows) {
+			const claim = /兑换时间|商店(?:开放|关闭|兑换)?时间|奖励领取时间/.test(line);
+			if (claim && parent) {
+				parent.phase = {kind: "claim", ...window, show: parent.name + " 兑换截止"};
+				continue;
+			}
+			if (claim) continue; // 没有对应活动，不能把兑换期冒充玩法期。
+			const challenge = /挑战.*(?:时间|开放)/.test(line);
+			// 一行同时列出两个追踪池时，每个池保持独立身份。
+			const names = kind === "gacha" && /及/.test(lines[Math.max(0, index-1)] || "")
+				? [...lines[index-1].matchAll(/「([^」]+)」/g)].map(m => m[1]) : [name];
+			for (const title of names.length ? names : [name]) {
+				const item = {name: title + (challenge ? " 挑战" : ""), kind, ...window, url: post.url};
+				rows.push(item);
+				if (!challenge) parent = item;
+			}
+		}
+	}
+	return rows;
+}
+
+function announcementPayload(rows, id, tz, at) {
+	const out = {};
+	for (const [kind, key, main, dates] of [["gacha", "gacha", "banner", "bannerDates"], ["event", "events", "event", "eventDates"]]) {
+		const side = rows.filter(x => x.kind === kind);
+		const kept = coreEnv.calendar ? side : side.filter(x => coversNow(x, at));
+		out[key] = calendarItemsOf(kept, id, kind, tz, at);
+		const first = side.find(x => coversNow(x, at));
+		if (first) {
+			out[main] = first.name;
+			out[dates] = fmtWindow(first.startTs, first.endTs, tz);
+			out[dates + "Raw"] = first.raw;
+		}
+	}
+	return out;
+}
+
+async function fetchAnnouncementCalendar(url, signal, tz, id, appId) {
+	const posts = new Map(), rows = [], transport = requireTransport();
+	const report = issue => { if (typeof transport.reportDiagnostic === "function") transport.reportDiagnostic({...issue, gameId: id}); };
+	for (let page = 1; page <= 2; page++) {
+		try {
+			const html = await fetchText(ns_taptap_topicPageUrl(url, page), {signal, mode: "proxy", referer: "https://www.taptap.cn/"});
+			for (const m of announcementPosts(html, appId)) {
+				if (/更新公告|学院公告|活动|版本|赛季|限时|布告栏|联动/.test(m.topic.title || "")) posts.set(m.id_str, m);
+			}
+		} catch (e) {
+			if (signal && signal.aborted) throw e;
+			if (page === 1) throw e;
+			report({code: "taptap-list-partial", url});
+		}
+	}
+	let successes = 0;
+	for (const m of [...posts.values()].slice(0, 12)) {
+		const detailUrl = NS_TAPTAP_TOPIC_MOMENT_URL + m.id_str;
+		try {
+			const html = await fetchText(detailUrl, {signal, mode: "proxy", referer: url});
+			const post = announcementDetail(html, m.id_str, appId);
+			rows.push(...announcementRows(post, tz));
+			// 长图是补充正文，不扫描头像/卡面/评论图；宿主只回传经过核验的转录。
+			for (const image of post.images.filter(x => x.height >= x.width * 1.2).slice(0, 3)) {
+				if (typeof transport.readImageText !== "function") { report({code: "image-text-unavailable", url: detailUrl}); continue; }
+				try {
+					const result = await transport.readImageText(image.url, {signal, referer: detailUrl});
+					if (result && result.verified === true && typeof result.text === "string") rows.push(...announcementRows({...post, text: result.text}, tz));
+					else report({code: "image-text-unverified", url: detailUrl});
+				} catch (e) {
+					if (signal && signal.aborted) throw e;
+					report({code: "image-text-failed", url: detailUrl});
+				}
+			}
+			successes++;
+		} catch (e) {
+			if (signal && signal.aborted) throw e;
+			report({code: "taptap-detail-failed", url: detailUrl});
+		}
+	}
+	if (posts.size && !successes) throw new Error("taptap-detail:no-body");
+	return announcementPayload(rows, id, tz, nowMs());
+}
 
 		//#region proxy fetchers（经 host 代理）与统一来源注册表
 		// 中文时间解析（繁体/简体共用）：
@@ -8960,6 +9637,586 @@ EVENT_FETCHERS["bh3"] = Object.assign(EVENT_FETCHERS["bh3"] || {}, {
 	default: (url, signal, tz) => ns_batch2_fetchBh3Events(url, signal, tz)
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 崩坏：因缘精灵 `hna` / 星布谷地 `planet`（2026-12-03 接入：两侧都只抓官方）
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// 一、来源与实测（2026-12-03 13:50 +08 抓；夹具见 test/fixtures/{hna,planet}-*）
+//   · **2026-12-05 更新（公测后，用户「星布谷地开服了，找游戏内公告」）**：两侧默认源都改抓
+//     内容中台**公告频道 1264**（游戏内公告；正文内联在 `sContent`，两侧各 1 次请求、不抓详情）。
+//     旧米游社资讯（gids=10&type=3）降为卡池手动备选；旧活动频道 1263 退役
+//     （公测后新活动只发 1264，1263 最后一条停在 12-01 预下载）。下面 §一 的历史记录保留原样，
+//     作为 2026-12-03 接入时的判断依据。
+//   · `hna`（崩坏：因缘精灵）官网 `https://yyjl.mihoyo.com/` 的内容中台
+//     （appId `c3be774034d84c99`）**只有展示类频道**：1363 BANNER / 1364 精灵列表 /
+//     1365 角色列表 / 1366 精灵类型 —— 没有公告/卡池频道（1360-1375 有界探测过）。
+//     ⇒ 两侧都走**米游社官方版区** `https://www.miyoushe.com/hna/`：
+//        列表 `getNewsList?gids=9&type=<1|2>&page_size=20`
+//        详情 `getPostFull?post_id=<id>`（⚠️ 详情端点有 Referer 门，实测不带一律 403）
+//   · `planet`（星布谷地）卡池 = **外观/家具「限定池」**（2026-12-05 起默认从游戏内公告 1264 取）：
+//       `2026年12月4日公测开服后 - 1月13日 5:59（UTC+8），「星海唤舟」限时上新，…`
+//     ⇒ 公测前卡池侧 = `gids=10&type=3`（资讯）；活动侧 = 内容中台活动频道 `iChanId=1263`。
+//     公测后（2026-12-05 起）两侧都换成内容中台公告频道 `iChanId=1264`（游戏内公告）。
+//   · **gid 的实测依据**（不是猜的）：米游社前端 chunk
+//     `https://www.miyoushe.com/_static/73aecb4.js` 内写死
+//        `l={1:"bh3",2:"ys",3:"bh2",5:"dby",4:"wd",6:"sr",8:"zzz",9:"hna",10:"planet"}`
+//     同文件还有站名 `m={…,hna:"崩坏：因缘精灵",planet:"星布谷地"}`。
+//     `gids=9` / `gids=10` 的 `type=1|2|3` 六条列表实测全 200，返回的标题逐条与游戏对得上。
+//   · **hna 卡池入口再确认（2026-12-03 第二轮，8 次探测请求内）**：
+//       - `getNewsList` 的分类枚举只有 1/2/3：`type=4` → `retcode:1001`「未指定类型」；
+//       - hna 版区 `type=3`（资讯）实测 20 条（夹具 `hna-news-type3-1203`）：WIKI 试运行 /
+//         「幸福测试」正式开启 / 充值返还规则 / 常见问题 / 实机演示 / 因缘集会……**没有结缘池档期**；
+//         《「幸福测试」正式开启！》正文只写「查询限定及常驻结缘保底情况」（游戏内功能），没有档期；
+//       - 官网 `https://yyjl.mihoyo.com/` 是 webpack chunk `e20260622reserve` 的**预约活动页**（SPA），
+//         内容中台 app `c3be774034d84c99` 只有展示频道（上一轮已探 1360-1375）；
+//       - `https://act.mihoyo.com/hna/` → **404**；`https://api-takumi.mihoyo.com/event/e20250829reserve`
+//         → **404**（`/event/` 是活动数据接口，要活动参数，不是公告入口）。
+//     ⇒ 结论：**当前不存在对外公开的「结缘池档期」入口**（游戏还在「幸福测试」阶段）。
+//       卡池侧保留 `gids=9&type=1` 公告 —— 与其它米哈游游戏同口径（卡池公告在「公告」分类），
+//       公测后发结缘公告即自动出数。**不改默认源、不标「未配置」、不加 `defaultHidden`**。
+//   · 外观抽卡的公开接口 `https://prod-gacha-public-cn-outer.hygxbgd.com/api/v1/gacha/public/activities`
+//     实测换 UA / Origin / Referer 仍是 **HTTP 405 + 「已阻断」WAF 页**（两次尝试）⇒ **不接**，
+//     档期改从公告正文取（见下 §三）。**不做跨站兜底**：以上每条来源只抓自己声明的站。
+//
+// 二、时区 = Asia/Shanghai（UTC+8）
+//   正文自带「（UTC+8）」或国服墙钟。`公测开服后` 锚定**官方公告里的开服时刻**：
+//   《星布谷地》公测常见问题答疑（官网内容中台**公告频道 1264** 的 iInfoId=167456）原文逐字：
+//   `《星布谷地》将于2026年12月4日 9:00在 PC、Android 和 iOS 平台同步上线。`
+//   ⇒ `NS_MN_PLANET_LAUNCH_TS`（夹具 `planet-cms-announcement-1203` + 用例钉住这句原文）。
+//   ⚠️ 这不是推测值，是那篇公告的逐字时刻；若开服被推迟，锚点需同步改（注释在此留痕）。
+//
+// 三、档期抽取（**实测格式清单**，全部来自上面的夹具）
+//   共用 `ns_mn_windowsOf`（本文件专用；米游社那套 `ns_miyoushe_collectMiyousheWindows` 只认
+//   `YYYY-MM-DD / M.D HH:MM` 两种写法，**不认「12月4日」这种中文月日**，故不复用、也不改它）：
+//     `2026年12月4日公测开服后 - 1月13日 5:59（UTC+8）`       星布谷地 限定池（起点锚开服）
+//     `2026年12月4日公测开服后 - 2027年1月5日 5:59:59（UTC+8）` 星布谷地 当季好礼（带秒）
+//     `✨活动时间：即日起-2026年12月25日上午10:00`               星布谷地 活动（「即日起」取发布时刻）
+//     `2026年9月20日 9：00-2026年9月27日 10：00`                星布谷地 活动（全角冒号）
+//     `投稿时间 ：2026年11月25日 - 2027年1月6日 23:59`           因缘精灵 活动（正文「活动时间」块）
+//   ❌ 抽不到就如实返回 null（未公布）：**不拿公告发布时刻当档期、不拿测试期冒充卡池**。
+//   卡池侧当期：候选公告按 `created_at` 倒序，取**第一条覆盖 now 的窗口**；活动侧同口径并收全部在期项。
+//
+// 四、请求预算（每侧每轮）
+//   · hna 卡池：列表 1 次；候选（标题含「结缘」且不是测试/资格类）才抓详情，上限 5 篇 → 当前 0 篇。
+//   · hna 活动：列表 1 次 + 详情上限 5 篇（候选先按 `news_meta` 结束时刻粗筛）。
+//   · planet 卡池：列表 1 次（**page_size=50**，理由见 §五）+ 详情上限 **8** 篇（理由见
+//     `NS_MN_PLANET_MAX_DETAILS`；候选 = 标题含 套装/当季好礼/主题家具…）。
+//   · planet 活动：内容中台列表 1 次（正文自带档期，不再抓详情）。
+//
+// 五、`page_size=50` 与「长池不掉线」（2026-12-03 实测）
+//   · `getNewsList` 的 `page=2` **不生效**：返回内容与第 1 页逐条相同（同一份 list）⇒ 不能靠翻页补更早。
+//   · 能扩历史的只有 `page_size`：`page_size=50` 实测返回 50 条（2026-08-26 ~ 12-03，约 99 天）；
+//     20 条只覆盖约 14 天，而本期最长的「花野栖居」池 2026-12-04 ~ **2027-02-24**（82 天）——
+//     旧写法会在池子还在期时把公告挤出列表 ⇒ 卡池变 null。⇒ 取 50。
+//   · 残留风险：超过 ~99 天的池 / 更慢的资讯节奏仍可能掉出列表（届时需换源或加翻页接口）。
+const NS_MN_TZ = "Asia/Shanghai";
+const NS_MN_MIYOUSHE_REFERER = "https://www.miyoushe.com/";
+const NS_MN_GIDS = { hna: 9, planet: 10 };
+const NS_MN_TYPES = { GACHA: 1, EVENT: 2, INFO: 3 };
+const NS_MN_LIST_BASE = "https://bbs-api.miyoushe.com/painter/wapi/getNewsList";
+const NS_MN_MAX_DETAILS = 5;
+// planet 卡池的详情上限单独放宽到 8：一期池子常伴随 2-3 篇资讯（实机展示 / 概念PV / 主题家具PV），
+// 5 篇只够覆盖约 2 期；本期最长的「花野栖居」池 82 天，期中段必须让它的旧公告仍留在候选里。
+// 仍有界：实测本期只有 4 篇候选（page_size=50 的列表里筛出来）。
+const NS_MN_PLANET_MAX_DETAILS = 8;
+const NS_MN_DETAIL_DELAY_MS = 200;
+const NS_MN_HNA_GACHA_URL = `${NS_MN_LIST_BASE}?gids=${NS_MN_GIDS.hna}&type=${NS_MN_TYPES.GACHA}&page_size=20`;
+const NS_MN_HNA_EVENT_URL = `${NS_MN_LIST_BASE}?gids=${NS_MN_GIDS.hna}&type=${NS_MN_TYPES.EVENT}&page_size=20`;
+// 卡池列表：`page_size=50` 的理由见 §五（`page` 参数不生效，只能靠 page_size 覆盖长池）。
+const NS_MN_PLANET_GACHA_URL = `${NS_MN_LIST_BASE}?gids=${NS_MN_GIDS.planet}&type=${NS_MN_TYPES.INFO}&page_size=50`;
+// 活动/公告都用 1264（1263 活动频道已于 2026-12-04 公测后退役：最后一条停在 12-01 预下载，
+// 公测后的活动说明/卡池公告只发在 1264）。
+
+// 同一内容中台的**公告**频道 1264 = **游戏内公告**（2026-12-04 公测后开始承载卡池/活动公告）：
+//   · 12-03 17:0x 四篇「星海唤舟」限时上新（服饰套装 / 主题家具，正文带「公测开服后 ~ …」档期）
+//   · 12-04 08:30 「致种星人的一封信」「树下七日七盏茶」「种星成长礼」活动说明
+//   · 12-04 09:00 概率公示 / 公测 PV / 公约 / 防沉迷等
+// 卡池与活动两侧都改抓这一条列表（`sContent` 内联正文，**不再抓详情**）。
+// iPageSize=100 实测返回 53 条（2025-09-25 ~ 2026-12-04，历史全量）：长池（花野栖居到 2027-02-24）
+// 的公告不会在两个月后被挤出列表。夹具 `planet-cms-announcement-1205`。
+const NS_MN_PLANET_ANNOUNCEMENT_URL = "https://api-takumi-static.mihoyo.com/content_v2_user/app/26702175a73c4f67/getContentList?iChanId=1264&iPage=1&iPageSize=100&sLangKey=zh-cn";
+const NS_MN_PLANET_REFERER = "https://planet.mihoyo.com/";
+// 官方开服时刻（见 §二）：不从运行时算，也不随 now 变
+const NS_MN_PLANET_LAUNCH_TS = sourceInstant(2026, 12, 4, 9, 0, NS_MN_TZ);
+
+// ── 日期令牌：`2026年12月4日` / `2026/12/04` / `2026-12-04` / `12月4日`（无年份），`即日起` 单列 ──
+const NS_MN_TOKEN_RE = new RegExp(
+	"(?:(20\\d{2})\\s*[年\\/\\-.]\\s*)?(\\d{1,2})\\s*[月\\/\\-.]\\s*(\\d{1,2})\\s*日?" + "|" + "(即日起)",
+	"g"
+);
+// 日期之后的时刻（可带「上午/下午/晚上/凌晨/中午」、全角冒号、可选秒）
+const NS_MN_TIME_RE = /^\s*(上午|下午|晚上|凌晨|中午)?\s*(\d{1,2})\s*[:：]\s*(\d{2})(?:\s*[:：]\s*(\d{2}))?/;
+// 起止连接符。中间允许夹**起点锚**（`公测开服后`）与 `（UTC+8）` 标注：
+//   实测 `2026年12月4日公测开服后 - 1月13日 5:59（UTC+8）` —— 「公测开服后」在起点与连接符之间。
+const NS_MN_CONNECTOR_RE = /^\s*(公测开服后|公测开服|开服后|开服|版本更新后|更新后|维护后)?\s*(?:[（(]\s*UTC\s*\+\s*8\s*[）)])?\s*[~～〜〰\-–—－至到]\s*$/;
+
+function ns_mn_tokensOf(text) {
+	const out = [];
+	NS_MN_TOKEN_RE.lastIndex = 0;
+	let m;
+	while ((m = NS_MN_TOKEN_RE.exec(text)) !== null) {
+		if (m[0] === "") { NS_MN_TOKEN_RE.lastIndex++; continue; }
+		const start = m.index;
+		let end = start + m[0].length;
+		if (m[4] != null) { out.push({ kind: "open", start, end }); continue; }
+		// 时刻串里的碎片不是日期：实测 `2026年9月20日 9：00-2026年…` 会被 `(\d+)-(\d+)`
+		// 在 `00-20` 上撞出一个「0 月 20 日」的假令牌 ⇒ 月/日必须合法才收。
+		const mo = +m[2], d = +m[3];
+		if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) continue;
+		let h = null, mi = null, s = null;
+		const tm = NS_MN_TIME_RE.exec(text.slice(end));
+		if (tm) {
+			let hh = +tm[2];
+			const period = tm[1] || "";
+			if ((period === "下午" || period === "晚上") && hh < 12) hh += 12;
+			if (period === "中午" && hh < 12) hh += 12;
+			if (period === "凌晨" && hh === 12) hh = 0;
+			h = hh; mi = +tm[3]; s = tm[4] != null ? +tm[4] : 0;
+			end += tm[0].length;
+			// 紧随的「 9：00」已算进本令牌 ⇒ 扫描位置跟着跳过去，避免在时刻串里再撞出假令牌
+			NS_MN_TOKEN_RE.lastIndex = end;
+		}
+		out.push({ kind: "date", start, end, y: m[1] != null ? +m[1] : null, mo, d, h, mi, s });
+	}
+	return out;
+}
+
+/**
+ * 从公告正文（HTML 或纯文本）里抽出「起 ~ 止」档期。只服务 hna / planet 两款的**实测格式**。
+ * @param {string} text 正文
+ * @param {string} tz  源站墙钟时区
+ * @param {number|null} hintTs 公告发布时刻（无年份日期的年份来源 + `即日起` 的起点）
+ * @returns {Array<{startTs:number,endTs:number,raw:string,at:number,inferred:boolean}>}
+ */
+function ns_mn_windowsOf(text, tz = NS_MN_TZ, hintTs = null) {
+	const src = String(text == null ? "" : text);
+	const plain = /<[a-z!/]/i.test(src) ? textOf(src) : src;
+	const toks = ns_mn_tokensOf(plain);
+	const hint = hintTs != null && Number.isFinite(hintTs) ? sourceWallParts(hintTs, tz) : null;
+	const startOf = (a, anchor) => {
+		if (a.kind === "open") return hintTs;                       // `即日起` → 公告发布时刻
+		const an = String(anchor || "");
+		// 未知版本锚点（「X.Y版本更新后」）⇒ 起点未知（仓库口径：不当已开始、不猜）
+		if (/版本更新后|更新后|维护后/.test(an)) return null;
+		const hh = a.h == null ? 0 : a.h, mm = a.mi == null ? 0 : a.mi;
+		let y = a.y;
+		if (y == null) {
+			if (!hint || hint.y == null) return null;               // 没有年份可借 → 不解（不猜今年）
+			// 无年份日期的年份：在「发布年前后各一年」里取**离发布时刻最近**的那个
+			// （12 月发「1 月 5 日」⇒ 次年；1 月发「12 月」⇒ 上一年；同年的日期照旧）。
+			// 比固定「月份差 > 6 就 ±1 年」稳：公告里的档期总在发布时刻附近，不会被单边规则带偏。
+			const cands = [hint.y - 1, hint.y, hint.y + 1];
+			let best = cands[1];
+			for (const yy of cands) if (Math.abs(sourceInstant(yy, a.mo, a.d, hh, mm, tz) - hintTs) < Math.abs(sourceInstant(best, a.mo, a.d, hh, mm, tz) - hintTs)) best = yy;
+			y = best;
+		}
+		if (/开服/.test(an) && y === 2026 && a.mo === 12 && a.d === 4) return NS_MN_PLANET_LAUNCH_TS;
+		return sourceInstant(y, a.mo, a.d, hh, mm, tz);
+	};
+	const endOf = (b, startTs) => {
+		if (b.kind !== "date") return null;
+		let y = b.y;
+		if (y == null) {
+			const sw = sourceWallParts(startTs, tz);
+			y = sw.y;
+			if (endsNextYear(sw.mo, sw.d, b.mo, b.d)) y += 1;       // 跨年：`12月4日 ~ 1月13日`
+		}
+		const ts = sourceInstant(y, b.mo, b.d, b.h == null ? 23 : b.h, b.mi == null ? 59 : b.mi, tz);
+		return ts + (b.s == null ? 0 : b.s) * 1000;
+	};
+	const byKey = new Map();
+	for (let i = 0; i < toks.length; i++) {
+		const a = toks[i], b = toks[i + 1];
+		if (!b) break;
+		const cm = NS_MN_CONNECTOR_RE.exec(plain.slice(a.end, b.start));
+		if (!cm) continue;
+		const startTs = startOf(a, cm[1]);
+		if (startTs == null) continue;
+		const endTs = endOf(b, startTs);
+		if (endTs == null || !(endTs > startTs)) continue;
+		const key = startTs + "|" + endTs;
+		if (byKey.has(key)) continue;
+		byKey.set(key, {
+			startTs, endTs,
+			raw: plain.slice(a.start, b.end).replace(/\s+/g, " ").trim(),
+			at: a.start,
+			inferred: a.kind === "open" || !!cm[1]
+		});
+	}
+	return [...byKey.values()];
+}
+
+// ── 星布谷地：一篇资讯 = 一个「星海唤舟」限定池（外观/家具；本游戏**没有角色** ⇒ roles 恒空）──
+// 池名/商店名/部件名怎么拼（三段都是**源站原文**，只做拼接、不新增措辞）：
+//   · 商店名 = 正文里 `「…」+（限时）上新` 的那个引用名 —— 实测三篇都是「星海唤舟」（外观获取界面）；
+//   · 部件名 = 商店句**之后**出现的引用名（「寻梦星辰」「寻梦星河」服饰套装 / 主题家具套组…）；
+//   · 外显 `banner` = `商店名「部件1」「部件2」…`；`title`（悬停左侧名）仍是公告标题原文。
+//   · 取不到商店名（后续文案改词）⇒ `banner` 退回公告标题（源站原文），不硬编任何名字。
+// `roles` 为什么留空：本游戏没有角色卡池；且面板「当前卡池」列在 `roles` 非空时会**用 roles 顶替
+//   banner**（见 83-panel-shell.js 的 gachaVisible）—— 填了会把「星海唤舟」这个商店名挤掉，
+//   而部件名已经在 `banner` 与悬停里，填 roles 只会丢信息。
+const NS_MN_PLANET_POOL_KW = /套装|当季好礼|主题家具|限时上新|奇巧/;
+// 实测只见过 `「星海唤舟」限时上新`；上架/开售 是同一句式的合理外推（不改变实测三篇的结果）。
+const NS_MN_PLANET_SHOP_RE = /「([^」]{2,16})」\s*(?:限时|限定)?\s*(?:上新|上架|开售)/;
+const NS_MN_QUOTED_RE = /「([^」]{1,24})」/g;
+function ns_mn_planetPoolsOf(subject, content, tz = NS_MN_TZ, hintTs = null) {
+	const windows = ns_mn_windowsOf(content, tz, hintTs);
+	if (windows.length === 0) return [];                            // 只有图/没写档期 ⇒ 空（不硬编）
+	// 公告版标题（2026-12-04 公测后）：`「星海唤舟」限时上新：「寻梦星辰」「寻梦星河」服饰套装限时上新！`
+	// 部件名就在**标题**的引号里 —— 优先用它；正文里还会出现「奇物星布」「奇迹花车广播」等无关引号，
+	// 按正文取会把它们混进池名（真机实测过）。
+	const subjectText = String(subject || "").trim();
+	if (/限时上新/.test(subjectText)) {
+		const quoted = [];
+		NS_MN_QUOTED_RE.lastIndex = 0;
+		let subjectMatch;
+		while ((subjectMatch = NS_MN_QUOTED_RE.exec(subjectText)) !== null) {
+			const n = subjectMatch[1].trim();
+			if (!n || n === "星海唤舟" || quoted.includes(n)) continue;
+			quoted.push(n);
+			if (quoted.length >= 6) break;
+		}
+		if (quoted.length > 0) {
+			// 标题里的商店句：`「星海唤舟」限时上新`（正文那句可能带「即将」，不能拿来判商店）
+			const shopM2 = NS_MN_PLANET_SHOP_RE.exec(subjectText);
+			const shop = shopM2 ? shopM2[1].trim() : "";
+			const banner = shop ? shop + quoted.map((n) => `「${n}」`).join("") : quoted.map((n) => `「${n}」`).join("");
+			return windows.map((w) => ({ title: subjectText, banner, startTs: w.startTs, endTs: w.endTs, raw: w.raw }));
+		}
+	}
+	const plain = /<[a-z!/]/i.test(String(content || "")) ? textOf(String(content)) : String(content || "");
+	const shopM = NS_MN_PLANET_SHOP_RE.exec(plain);
+	const shop = shopM ? shopM[1].trim() : "";
+	const tail = shopM ? plain.slice(shopM.index) : plain;
+	const items = [];
+	NS_MN_QUOTED_RE.lastIndex = 0;
+	let m;
+	while ((m = NS_MN_QUOTED_RE.exec(tail)) !== null) {
+		const n = m[1].trim();
+		if (!n || n === shop || items.includes(n)) continue;
+		items.push(n);
+		if (items.length >= 6) break;
+	}
+	const banner = shop ? shop + items.map((n) => `「${n}」`).join("") : String(subject || "").trim();
+	return windows.map((w) => ({
+		title: String(subject || "").trim(),
+		banner,
+		startTs: w.startTs,
+		endTs: w.endTs,
+		raw: w.raw
+	}));
+}
+
+// ── 因缘精灵：卡池公告只在「结缘」类标题里；排除测试/资格/处罚类（当前一篇都没有 → null）──
+const NS_MN_HNA_POOL_KW = /结缘/;
+const NS_MN_HNA_POOL_EXCLUDE = /测试|资格|招募|返还|外挂|交易|小助手|概率公示|规则/;
+// UP 心象 / UP 精灵：只认「心象「X」/精灵「X」」这种正文写法（无实测样例，宁可少抓不乱抓）
+const NS_MN_HNA_ROLE_RE = /(?:心象|精灵)\s*[「【\[]([^」】\]]{2,20})[」】\]]/g;
+function ns_mn_hnaRolesOf(content) {
+	const plain = /<[a-z!/]/i.test(String(content || "")) ? textOf(String(content || "")) : String(content || "");
+	const out = [];
+	NS_MN_HNA_ROLE_RE.lastIndex = 0;
+	let m;
+	while ((m = NS_MN_HNA_ROLE_RE.exec(plain)) !== null) {
+		const n = m[1].replace(/[（(].*$/, "").trim();
+		if (n && !out.includes(n)) out.push(n);
+		if (out.length >= 6) break;
+	}
+	return out.join("、");
+}
+
+// ── 活动名前缀清洗（`【有奖活动】` / `【已开奖】`）──
+// 米游社活动列表把**体裁/状态**写进标题前缀：同一活动在期时叫 `【有奖活动】…`、开奖后原地改成
+// `【已开奖】…`（夹具里能逐条对上：`【已开奖】因缘集会丨珠理` 的 `news_meta.activity_status = 3`）。
+// 前缀随状态变 ⇒ 它是平台的栏目/状态标记，不是活动名的一部分。仓库口径「名字是名字」+ 各来源
+// `cleanTitle` 只剥通用尾巴、不造词 —— 这里照同一口径只剥这两个前缀；剥完为空则回退原标题。
+const NS_MN_HNA_EVENT_PREFIX_RE = /^\s*【(?:有奖活动|已开奖)】\s*/;
+function ns_mn_hnaEventName(t) {
+	const s = String(t == null ? "" : t).trim();
+	const n = s.replace(NS_MN_HNA_EVENT_PREFIX_RE, "").trim();
+	return n || s;
+}
+
+/** 同名同档期的行去重（保留先出现的一条）：同一活动被两篇公告重复描述时不会在悬停里出两行。 */
+function ns_mn_uniqueRows(rows) {
+	const seen = new Set();
+	const out = [];
+	for (const r of rows) {
+		const key = r.title + "\u0001" + r.startTs + "\u0001" + r.endTs;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(r);
+	}
+	return out;
+}
+
+// ── 米游社侧通用：列表 → 候选 → 详情（复用 30-game-hoyoverse.js 既有 miyoushe 列表/详情解析）──
+async function ns_mn_collectMiyousheDetails(listUrl, signal, tz, hintOf) {
+	const listJson = await fetchJson(listUrl, { signal, mode: "proxy", referer: NS_MN_MIYOUSHE_REFERER });
+	const items = ns_miyoushe_parseMiyousheList(listJson);           // 结构异常 / retcode≠0 在这里抛
+	if (items.length === 0) return { items, details: [], failed: null };
+	const cands = hintOf(items);
+	const details = [];
+	let okCount = 0, firstHardErr = null;
+	for (let idx = 0; idx < cands.length; idx++) {
+		if (idx > 0 && NS_MN_DETAIL_DELAY_MS > 0) await ns_miyoushe_sleep(NS_MN_DETAIL_DELAY_MS);
+		const it = cands[idx];
+		let d;
+		try {
+			d = ns_miyoushe_parseMiyousheDetail(await fetchJson(ns_miyoushe_miyousheDetailUrl(it.postId), { signal, mode: "proxy", referer: NS_MN_MIYOUSHE_REFERER }));
+		} catch (e) {
+			if (!ns_miyoushe_isMiyousheMissing(e) && !firstHardErr) firstHardErr = e;
+			continue;
+		}
+		okCount++;
+		details.push({ item: it, detail: d, hintTs: d.createdTs != null ? d.createdTs : it.createdTs });
+	}
+	// 一篇正文都没拿到、且出现过硬错（403/567/坏 JSON）→ 抛（界面显示"抓取失败"，不静默成"未公布"）
+	if (okCount === 0 && firstHardErr) throw firstHardErr;
+	return { items, details };
+}
+
+// ── 崩坏：因缘精灵 卡池侧（米游社 type=1 公告；当前无结缘公告 ⇒ null）──
+async function ns_mn_fetchHnaGacha(url, signal, tz = NS_MN_TZ, now = nowMs()) {
+	const r = await ns_mn_collectMiyousheDetails(url || NS_MN_HNA_GACHA_URL, signal, tz, (items) => items
+		.filter((it) => NS_MN_HNA_POOL_KW.test(it.subject) && !NS_MN_HNA_POOL_EXCLUDE.test(it.subject))
+		.sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0))
+		.slice(0, NS_MN_MAX_DETAILS));
+	if (r.details.length === 0) return null;                          // 没有卡池公告 = 未公布
+	const covering = [];
+	for (const { item, detail, hintTs } of r.details) {
+		const roles = ns_mn_hnaRolesOf(detail.content);
+		for (const w of ns_mn_windowsOf(detail.content, tz, hintTs)) {
+			if (!coversNow(w, now)) continue;
+			covering.push({
+				title: detail.subject || item.subject,
+				label: roles ? `${detail.subject || item.subject}：${roles}` : (detail.subject || item.subject),
+				roles,
+				startTs: w.startTs, endTs: w.endTs, raw: w.raw
+			});
+		}
+	}
+	if (covering.length === 0) return null;
+	const p = covering[0];
+	const pools = covering.map((x) => ({ name: x.title, label: x.label, startTs: x.startTs, endTs: x.endTs, raw: x.raw })).sort(poolHoverOrderOf);
+	const hover = hoverTextFromItems(pools, "gacha", tz);
+	const out = {
+		banner: p.title,
+		roles: p.roles || "",
+		bannerDates: fmtWindow(p.startTs, p.endTs, tz),
+		bannerDatesRaw: p.raw,
+		startTs: p.startTs,
+		endTs: p.endTs,
+		...(hover ? { bannerHover: hover } : {})
+	};
+	out.gacha = dataArrayProducedGachaOf(out, pools, { id: "hna", tz }, now);
+	out.gachaHoverItems = pools;
+	return out;
+}
+
+// ── 崩坏：因缘精灵 活动侧（米游社 type=2；正文档期优先，退 index? 无——news_meta 兜底）──
+async function ns_mn_fetchHnaEvents(url, signal, tz = NS_MN_TZ, now = nowMs()) {
+	const r = await ns_mn_collectMiyousheDetails(url || NS_MN_HNA_EVENT_URL, signal, tz, (items) => items
+		.filter((it) => /活动|征集|有奖|签到|福利|赛事|话题|抽奖|集会|对战|限时|开奖/.test(it.subject))
+		// 粗筛：`news_meta` 的结束时刻还没过的才值得抓正文（米游社活动列表 20 条里一半是往期）
+		.filter((it) => !it.newsMeta || it.newsMeta.endTs == null || it.newsMeta.endTs >= now - 864e5)
+		.sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0))
+		.slice(0, NS_MN_MAX_DETAILS));
+	if (r.details.length === 0) return null;
+	const rows = [];
+	for (const { item, detail, hintTs } of r.details) {
+		const wins = ns_mn_windowsOf(detail.content, tz, hintTs);
+		const use = wins.length > 0 ? wins.map((w) => ({ ...w, source: "content" })) : (
+			item.newsMeta && item.newsMeta.startTs != null && item.newsMeta.endTs != null
+				? [{ startTs: item.newsMeta.startTs, endTs: item.newsMeta.endTs, raw: fmtWindow(item.newsMeta.startTs, item.newsMeta.endTs, tz), source: "news_meta" }]
+				: []
+		);
+		for (const w of use) {
+			if (!coversNow(w, now)) continue;
+			rows.push({
+				// 外显名剥掉平台前缀；`raw`/`eventDatesRaw` 仍是正文原文，一个字不动
+				title: ns_mn_hnaEventName(detail.subject || item.subject),
+				startTs: w.startTs, endTs: w.endTs, raw: w.raw, source: w.source
+			});
+		}
+	}
+	if (rows.length === 0) return null;
+	const uniq = ns_mn_uniqueRows(rows);                              // 同名同档期只留一条
+	const p = uniq[0];
+	const entries = uniq.slice().sort(ns_miyoushe_byEndTs).map((x) => ({
+		title: x.title, startTs: x.startTs, endTs: x.endTs, raw: x.raw
+	}));
+	const hover = hoverTextFromItems(entries, "event", tz);
+	const out = {
+		event: p.title,
+		eventDates: fmtWindow(p.startTs, p.endTs, tz),
+		eventDatesRaw: p.raw,
+		...(hover ? { eventHover: hover } : {})
+	};
+	out.events = dataArrayProducedEventsOf(out, entries, { id: "hna", tz }, now);
+	out.eventHoverItems = entries;
+	return out;
+}
+
+// ── 星布谷地 卡池侧（米游社 type=3 资讯 → 详情；文字档期 + 池名/部件）──
+async function ns_mn_fetchPlanetGacha(url, signal, tz = NS_MN_TZ, now = nowMs()) {
+	const r = await ns_mn_collectMiyousheDetails(url || NS_MN_PLANET_GACHA_URL, signal, tz, (items) => items
+		.filter((it) => NS_MN_PLANET_POOL_KW.test(it.subject))
+		.sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0))
+		.slice(0, NS_MN_PLANET_MAX_DETAILS));
+	if (r.details.length === 0) return null;
+	// 同一期池子常有 2-3 篇资讯（本期「套装奇巧」= 实机展示 + 概念PV；「当季好礼」= 好礼PV + 主题家具PV）。
+	// 两篇若都写了同一句档期/同一组部件名 ⇒ 悬停会重复出同一行；按「外显名 + 起止」去重，一池一行。
+	const covering = [];
+	const seenPool = new Set();
+	for (const { item, detail, hintTs } of r.details) {
+		for (const pool of ns_mn_planetPoolsOf(detail.subject || item.subject, detail.content, tz, hintTs)) {
+			if (!coversNow(pool, now)) continue;
+			const key = pool.banner + "\u0001" + pool.startTs + "\u0001" + pool.endTs;
+			if (seenPool.has(key)) continue;
+			seenPool.add(key);
+			covering.push(pool);
+		}
+	}
+	return ns_mn_planetGachaPayloadOf(covering, tz, now);
+}
+
+// ── 星布谷地 卡池载荷组装（老资讯源 / 新公告源共用）──
+function ns_mn_planetGachaPayloadOf(covering, tz, now) {
+	if (!Array.isArray(covering) || covering.length === 0) return null;
+	// 外显取 `covering[0]`（候选按发布时刻倒序 ⇒ 最新一篇公告的第一条当期窗口），
+	// 与米游社通用侧 ns_miyoushe_collectMiyousheSide 的既有口径一致；并列池的顺序由 poolHoverOrderOf 决定。
+	const p = covering[0];
+	const pools = covering.map((x) => ({ name: x.title, label: x.banner, startTs: x.startTs, endTs: x.endTs, raw: x.raw })).sort(poolHoverOrderOf);
+	const hover = hoverTextFromItems(pools, "gacha", tz);
+	// 本游戏**没有角色卡池**：`roles` 留空（外观/家具的部件名只进 `banner` 与悬停），不冒充角色
+	const out = {
+		banner: p.banner,
+		roles: "",
+		bannerDates: fmtWindow(p.startTs, p.endTs, tz),
+		bannerDatesRaw: p.raw,
+		startTs: p.startTs,
+		endTs: p.endTs,
+		...(hover ? { bannerHover: hover } : {})
+	};
+	out.gacha = dataArrayProducedGachaOf(out, pools, { id: "planet", tz }, now);
+	out.gachaHoverItems = pools;
+	return out;
+}
+
+// ── 星布谷地 活动载荷组装（老活动频道 / 新公告源共用）──
+function ns_mn_planetEventPayloadOf(rows, tz, now) {
+	if (!Array.isArray(rows) || rows.length === 0) return null;      // 公告里没有覆盖现在的档期 = 未公布
+	const uniq = ns_mn_uniqueRows(rows);                              // 同名同档期只留一条
+	const p = uniq[0];
+	const entries = uniq.slice().sort(ns_miyoushe_byEndTs).map((x) => ({ title: x.title, startTs: x.startTs, endTs: x.endTs, raw: x.raw }));
+	const hover = hoverTextFromItems(entries, "event", tz);
+	const out = {
+		event: p.title,
+		eventDates: fmtWindow(p.startTs, p.endTs, tz),
+		eventDatesRaw: p.raw,
+		...(hover ? { eventHover: hover } : {})
+	};
+	out.events = dataArrayProducedEventsOf(out, entries, { id: "planet", tz }, now);
+	out.eventHoverItems = entries;
+	return out;
+}
+
+// ── 星布谷地 公告列表（内容中台 1264；正文内联在 `sContent`，一次请求拿全）──
+async function ns_mn_planetAnnouncementListOf(url, signal) {
+	const json = await fetchJson(url || NS_MN_PLANET_ANNOUNCEMENT_URL, { signal, mode: "proxy", referer: NS_MN_PLANET_REFERER });
+	if (!json || typeof json !== "object") throw new Error("planet-cms-bad-shape");
+	if (json.retcode !== 0) throw new Error("planet-cms-retcode-" + json.retcode);
+	const list = json.data && json.data.list;
+	if (!Array.isArray(list)) throw new Error("planet-cms-bad-list");
+	return list;
+}
+
+// ── 星布谷地 卡池侧（游戏内公告 1264 → 正文内联；限时上新公告 + 档期 + 部件名）──
+async function ns_mn_fetchPlanetAnnouncementGacha(url, signal, tz = NS_MN_TZ, now = nowMs()) {
+	const list = await ns_mn_planetAnnouncementListOf(url, signal);
+	const covering = [];
+	const seenPool = new Set();
+	for (const it of list) {
+		const subject = String(it && it.sTitle || "").replace(/\s+/g, " ").trim();
+		if (!subject || !NS_MN_PLANET_POOL_KW.test(subject)) continue;
+		const hint = it.dtStartTime != null ? (parseTime(it.dtStartTime, tz) || {}).ts : null;
+		for (const pool of ns_mn_planetPoolsOf(subject, String(it.sContent || ""), tz, hint == null ? null : hint)) {
+			if (!coversNow(pool, now)) continue;
+			const key = pool.banner + "\u0001" + pool.startTs + "\u0001" + pool.endTs;
+			if (seenPool.has(key)) continue;
+			seenPool.add(key);
+			covering.push(pool);
+		}
+	}
+	return ns_mn_planetGachaPayloadOf(covering, tz, now);
+}
+
+// ── 星布谷地 活动侧（游戏内公告 1264 的「X」活动说明；正文内联；永久开放不算当期）──
+// 2026-12-05 用户口径：「致种星人的一封信」有**实际结束时间**（12-04 09:00 ~ 2027-01-03 05:59），
+// 按有限档期显示；「树下七日七盏茶」「种星成长礼」写的是「公测开服后永久开放」= 真·长期活动，
+// **忽略**（不进 events、不占外显、不补「永久」行）。
+const NS_MN_PLANET_ANNOUNCE_EVENT_RE = /^「([^」]{1,40})」\s*活动说明$/;
+async function ns_mn_fetchPlanetAnnouncementEvents(url, signal, tz = NS_MN_TZ, now = nowMs()) {
+	const list = await ns_mn_planetAnnouncementListOf(url, signal);
+	const rows = [];
+	for (const it of list) {
+		const subject = String(it && it.sTitle || "").replace(/\s+/g, " ").trim();
+		const m = NS_MN_PLANET_ANNOUNCE_EVENT_RE.exec(subject);
+		if (!m) continue;
+		const hint = it.dtStartTime != null ? (parseTime(it.dtStartTime, tz) || {}).ts : null;
+		for (const w of ns_mn_windowsOf(String(it.sContent || ""), tz, hint == null ? null : hint)) {
+			if (!coversNow(w, now)) continue;
+			rows.push({ title: m[1].trim(), startTs: w.startTs, endTs: w.endTs, raw: w.raw });
+		}
+	}
+	return ns_mn_planetEventPayloadOf(rows, tz, now);
+}
+
+// ── 条目 ──
+// 2026-12-03 用户定：崩坏：因缘精灵 / 星布谷地**默认不展示**（面板顺序放在「未定事件簿」之后，
+// 需要时在设置页手动打开）；出厂隐藏与「至少一侧未配置」无关，属用户指定。
+registerSource({
+	id: "hna",
+	defaultHidden: true,
+	tz: NS_MN_TZ,
+	name: "崩坏：因缘精灵",
+	icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d6/7e/8e/d67e8ef7-ef17-d8ce-f21d-450e1b161d29/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/512x512bb.jpg",
+	source: "米游社公告",
+	url: NS_MN_HNA_GACHA_URL,
+	eventSource: "米游社公告",
+	eventUrl: NS_MN_HNA_EVENT_URL
+});
+
+GACHA_FETCHERS["hna"] = (url, signal, tz) => ns_mn_fetchHnaGacha(url, signal, tz);
+EVENT_FETCHERS["hna"] = {
+	default: (url, signal, tz) => ns_mn_fetchHnaEvents(url, signal, tz)
+};
+
+// 星布谷地（2026-12-04 公测后，用户要求「找游戏内公告」）：
+//   · 两侧默认源都改成**游戏内公告**（内容中台 1264）：卡池 = 「星海唤舟」限时上新公告，
+//     活动 = 「X」活动说明；正文内联，两侧各自 1 次请求、不抓详情。
+//   · 米游社资讯（gids=10&type=3）降为卡池**手动备选**（公测前的来源，仍在更新实机展示/概念PV）。
+//   · 旧活动频道 1263 退役：公测后新活动只发在 1264；1263 最后一条停在 12-01 预下载。
+registerSource({
+	id: "planet",
+	defaultHidden: true,
+	tz: NS_MN_TZ,
+	name: "星布谷地",
+	icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a6/fd/b6/a6fdb63a-3737-74ad-523f-e8a0673db9a2/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+	source: "官方公告",
+	url: NS_MN_PLANET_ANNOUNCEMENT_URL,
+	altSources: [{ label: "米游社公告", url: NS_MN_PLANET_GACHA_URL, fetcher: "planet-miyoushe-info" }],
+	eventSource: "官方公告",
+	eventUrl: NS_MN_PLANET_ANNOUNCEMENT_URL
+});
+
+GACHA_FETCHERS["planet"] = (url, signal, tz) => ns_mn_fetchPlanetAnnouncementGacha(url, signal, tz);
+GACHA_FETCHERS["planet-miyoushe-info"] = (url, signal, tz) => ns_mn_fetchPlanetGacha(url, signal, tz);
+EVENT_FETCHERS["planet"] = {
+	default: (url, signal, tz) => ns_mn_fetchPlanetAnnouncementEvents(url, signal, tz)
+};
+
 // src/client/30-game-kuro.js —— 库洛：鸣潮（wuwa）/ 战双帕弥什（zspms）
 //
 // 职责（2026-11-16 按厂商重排）：库洛两条来源的条目 + 解析器 + 抓取器 + 登记都在本文件；
@@ -10417,6 +11674,23 @@ async function ns_zspms_cdn_events(url, signal, tz = ns_zspms_cdn_TZ, now = nowM
 			"zspms-bwiki-calendar": (url, signal, tz, now) => ns_bwiki_wikitext_eventsZspmsCalendar(url, signal, tz, now),
 			"zspms-bwiki-notice": (url, signal, tz, now) => ns_bwiki_wikitext_eventsZspms(url, signal, tz, now)
 		});
+
+// ── 不完全燃烧（Burn Nor Blaze，库洛；2026-12-03 首曝，尚未上线）─────────────────────────
+// **占位条目**（2026-12-03 用户要求「接入占位」）：游戏未上线、当前没有卡池/活动数据。
+// 已知官方资讯通路（上线后再接，不在本轮启用）：静态 JSON CDN
+//   https://official.nami-game.com/prod/web/nami/json/G290/zh/ArticleMenu.json（+ article/<id>.json），
+//   与 zspms 官方 CDN 同款骨架；2026-12-03 实测全站仅 1 篇「技术性测试招募」公告、无档期字段。
+// ⇒ 现在两侧都**未配置**（url / eventUrl 为空）：面板写「未配置」、不抓取、不计失败；
+//   出厂隐藏（defaultHidden = true），与仓库「至少一侧未配置」的口径一致。
+registerSource({
+	id: "bnb",
+	defaultHidden: true,
+	tz: "Asia/Shanghai",
+	name: "不完全燃烧",
+	icon: "https://bnb.kurogames.com/apple-touch-icon.png",
+	url: "",
+	eventUrl: ""
+});
 
 // src/client/30-game-cygames.js —— Cygames：赛马娘 日服/国际服/繁中服/韩服/国服 + 公主连结 日服/繁中服 + 碧蓝幻想
 //
@@ -13352,57 +14626,77 @@ EVENT_FETCHERS["pcr-tw"] = Object.assign(EVENT_FETCHERS["pcr-tw"] || {}, {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ── 并入 30-game-batch3.js 的 ① 段：碧蓝幻想（gbf，gbf-wiki 活动一览；卡池未配置）
+// ── 并入 30-game-batch3.js 的 ① 段：碧蓝幻想（gbf，官方月度前瞻；卡池未配置）
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ══ ① 碧蓝幻想 GRANBLUE FANTASY（id `gbf`，日服，Cygames）══════════════════════════
-// ── 官方渠道为什么接不了（已实测，别再来回找）──────────────────────────────────
+// ── 官方渠道为什么接不了游戏内公告（已实测，别再来回找）──────────────────────────
 //   · `https://game.granbluefantasy.jp/` 是 SPA，且**未登录直接 `window.location.href='.../authentication'`**；
 //     `rest/*`（`/rest/info/list`、`/rest/news/list`、`/rest/gacha/list` …）在未登录下**全部回落成同一份
 //     1744 B 的 SPA 壳**（`Content-Type: text/html`，不是 JSON）—— 公告/卡池档期是登录态数据，无公开 JSON。
-//   · `https://granbluefantasy.jp/news/` 是**系列官网**（Cygames 的 GBF 品牌站，动漫/周边），不是游戏内公告。
 //   · `https://gbf.wiki/`（社区主 wiki）对非浏览器请求 **403**（正文由 WAF 拦，`api.php` 同样 403）；
 //     `granbluefantasy.fandom.com` 同名的 Fandom 站**已停更**（首页活动块停在 2021-07）。
 //   ⇒ 卡池侧按口径**留空**（`url: ""` = 设置页/面板显示「未配置」，一个请求都不发）。
 //
-// ── 活动侧源（2026-11-15 实测；夹具 test/fixtures/gbf-events）────────────────────
-//   `GET https://gbf-wiki.com/?イベント/開催予定・開催中`（PukiWiki 1.5.2，服务端渲染 HTML，200 / 166,127 B）
-//   页面里有两张同构表格（表头第 6 列都是 `開催日時`）：
-//     ·「現在開催中のイベント」——本期正在跑的（实测 1 行）
-//     ·「今後の開催予定」——下一期/已公布档期（实测 3 行）
-//   行 = `イベント種別 | 回数 | イベント名 | ボス属性 | 有利属性 | 開催日時 | 備考`
-//   实测原样（2026-11-15）：
-//     十天衆戦記 / 9 / 十天衆戦記 / 水 / 土 / `2026/11/13 17:00～2026/11/20 16:59`
-//     コラボイベント / 1 /（SHAMAN KING） / — / — / `2027/01/15 ～`（**只有起点**）
-//     シナリオイベント / 1 /（不明） / — / — / `2026/11/28 17:00～2026/12/06 20:59`
-//     決戦！星の古戦場 / 85 / 決戦！星の古戦場 / 光 / 闇 / `2026/11/21 19:00～2026/11/28 23:59`
-//   ⇒ 档期一律 `YYYY/MM/DD [HH:MM]～YYYY/MM/DD [HH:MM]`：带时刻就用，只写日期 → 起点 00:00 / 终点 23:59
-//     （仓库通用约定，与 bwiki 系一致）；**只有起点**（`2027/01/15 ～`）⇒ 终点 null，不冒充"在期"。
-//   名称：`（SHAMAN KING）`/`（不明）` 这种**占位括号**补上 `イベント種別` 前缀（`コラボイベント（SHAMAN KING）` /
-//     `シナリオイベント（不明）`）—— 否则面板上只剩一个括号，看不出是什么。
-//     PukiWiki 的「新建页面」问号链接（`<span class="noexists">名<a href="?cmd=edit…">?</a></span>`）要先摘掉，
-//     否则名字尾巴会多一个 `?`。
-//   时区 = `Asia/Tokyo`（源站自身口径，不换算）。
+// ── 活动侧默认源（2026-12-03 改）：官方月度前瞻「これからの『グランブルーファンタジー』」──────────
+//   官网 `https://granbluefantasy.com` 是 SvelteKit SPA：文章页 `/ja/news/{id}/` 的 HTML 只有应用壳
+//   （4.2 KB，标题/正文都不在 HTML 里，也没有 SSR 数据端点）⇒ **不能抓页面**。
+//   它自己的前端读的是 Kuroco CMS 的列表接口（`chunks/page_settings` 里的 serviceDomain/apiId 可证）：
+//     `GET https://granbluefantasy.com/rcms-api/1/news?cnt=20&pageID=1&_lang=ja`
+//   实测（2026-12-03）：200 / `application/json;charset=UTF-8` / gzip 104,258 B / `x-rcms-api-id: 1` /
+//   **没有 `Access-Control-Allow-Origin`**（带 `Origin: dsh-app://dsh` 再测一遍也是空）⇒ 浏览器直连
+//   必被 CORS 拦，必须走宿主代理。
+//   一次响应 = 最近 20 条新闻，**每条都带完整正文 HTML（`content` 字段）**；「これからの…」各月号就是
+//   其中一条（`subject` = `これからの『グランブルーファンタジー』YYYY年M月号`）。
+//   实测 2026-12-03 page 1 同时含 2026年12月号（第 1 条）、11月号（第 7 条）、10月号（第 20 条）
+//   ⇒ **一次请求就能拿到当月号 + 上一月号**；只有当 page 1 里凑不齐两期月号时，才补抓 `pageID=2`
+//   （请求预算 1~2 次/轮，≤3）。解析结果按 URL 缓存 24h。
 //
-// ── 请求预算 / 缓存 ────────────────────────────────────────────────────────────────
-//   1 次请求（单页；行里自带名字与档期，没有详情页）。解析结果按 **URL** 缓存，TTL 24h ⇒ 稳态 1 次/天。
-//   （该源没有"条目 id"可缓存 —— 一页即一期，URL 就是它的 id。）
+// ── 月号正文结构（2026-12-03 实测 12月号 / 11月号）────────────────────────────────
+//   正文按 `<h1>` 分节；事件小节长这样：
+//     `<h1>イベント「四象降臨」開催</h1>` … `<h4>開催期間</h4><p>12/7（月）17:00 ～ 12/14（月）16:59</p>`
+//     `<h1>新イベント「レリキア・ディ・リナシタ」開催</h1>` … `<h4>開催期間</h4><p>12/15（火）17:00 ～ 12/22（火）16:59</p>`
+//     `<h1>イベント「神滅戦」開催</h1>` … `<h4>開催期間</h4><p>12/22（火）17:00 ～ 12/29（火）16:59</p>`
+//   事件名 = h1 里 `イベント「…」開催` 的「…」（`新イベント` 同形）。
+//   **只有带 `開催期間` 小节的条目才产出**：例 12月号「イベント「年年歳歳 十二神将奉納大祭」開催」
+//   只写「12/25（金）より」、没有结束时刻 ⇒ 不产出（不猜终点、不拿 23:59 冒充）。
+//   档期写法 `M/D（曜）HH:MM ～ M/D（曜）HH:MM`（**不带年份**）⇒ 年份按**月号发布日**就近推定：
+//   起点取离月号 `ymd` 最近、且在 ±45 天内的一年（12月号里的 `1/5` ⇒ 次年）；终点取「不早于起点」
+//   的最近一年；推不出（超出 ±45 天）⇒ 该条目窗口无效、不产出。
 //
 // ── 失败语义（与全仓一致）─────────────────────────────────────────────────────────
 //   · HTTP 非 2xx ⇒ 抛（`fetchText` 自己抛 `http-…`）；
-//   · 结构变了（**一张带 `開催日時` 表头的表都没有** / 表在但**一行 `<td>` 行都没有**）⇒ 抛
-//     `gbf-events-changed:…`（抓取失败 ≠ 未公布；`{}` / 改版页 / 空响应都落这里）；
-//   · 表正常但**时间锚点被抹掉** ⇒ 不抛，这一页就是"没有窗口"（不产出条目）；
+//   · JSON 坏了 / 没有 `list` / 一条「これからの…」月号都没有 / 月号正文是空串 ⇒ 抛
+//     `gbf-events-changed:…`（抓取失败 ≠ 未公布；改版页 / 空响应都落这里）；
+//   · 月号正文里一条带 `開催期間` 的事件都抽不到 ⇒ 不抛（这一期没有可用窗口）；
 //   · 有窗口但没有一条覆盖 now ⇒ `null`（未公布，不硬凑过期档期）。
+//
+// ── 旧活动源（2026-12-03 起降为 `eventAltSources` 手动备选）：gbf-wiki 活动一览 ──────────
+//   `GET https://gbf-wiki.com/?イベント/開催予定・開催中`（PukiWiki，服务端渲染 HTML，166 KB）
+//   两张同构表（表头第 6 列都是 `開催日時`）：「現在開催中」+「今後の開催予定」。
+//   行 = `イベント種別 | 回数 | イベント名 | ボス属性 | 有利属性 | 開催日時 | 備考`；
+//   档期 `YYYY/MM/DD [HH:MM]～YYYY/MM/DD [HH:MM]`（只有起点 ⇒ 终点 null）。
+//   ⚠️ 2026-12-03 复核：该站**全站被 WAF 挑战页顶掉**（HTTP 200 + ~12 KB JS「One moment, please...」、
+//      0 处「開催/イベント」）⇒ 已不可用；按仓库规矩**不绕过 WAF**，只保留手动切换语义（切过去会如实报错）。
+//
+// ── 请求预算 / 缓存（旧 wiki 源）────────────────────────────────────────────────────
+//   1 次请求（单页；行里自带名字与档期，没有详情页）。解析结果按 **URL** 缓存，TTL 24h。
 
 //#region ① 碧蓝幻想：常量
 const ns_gbf_TZ = "Asia/Tokyo";
-// 活动一览（PukiWiki 页面名 = `イベント/開催予定・開催中`；百分号编码是站点自己的规范形态）
+// 活动一览（旧 wiki，现为手动备选；PukiWiki 页面名 = `イベント/開催予定・開催中`，百分号编码是站点自己的规范形态）
 const ns_gbf_EVENTS_URL = "https://gbf-wiki.com/?%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%2F%E9%96%8B%E5%82%AC%E4%BA%88%E5%AE%9A%E3%83%BB%E9%96%8B%E5%82%AC%E4%B8%AD";
+// 官方月度前瞻：Kuroco CMS 列表接口（page 1 = 最近 20 条新闻，正文 HTML 内联）
+const ns_gbf_OFFICIAL_URL = "https://granbluefantasy.com/rcms-api/1/news?cnt=20&pageID=1&_lang=ja";
+// 同接口第 2 页（只在 page 1 凑不齐「当月号 + 上一月号」两期时补抓）
+const ns_gbf_OFFICIAL_PAGE2_URL = "https://granbluefantasy.com/rcms-api/1/news?cnt=20&pageID=2&_lang=ja";
 // 官方游戏图标（game.granbluefantasy.jp 的 SPA `<link rel="apple-touch-icon-precomposed">`，实测 200 / image/png）
 const ns_gbf_ICON = "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/touch_icon.png";
+// 旧活动来源标签（逐字保留给手动备选源）
 const ns_gbf_SOURCE_LABEL = "wiki 活动一览（gbf-wiki）";
-// 解析结果缓存 TTL = 24h（用户口径；一页即一期，URL 就是它的 id）
+// 官方月度前瞻来源标签：用户 2026-12-03 定「これグラ」（官方通称；页面标题的全称太长）
+const ns_gbf_OFFICIAL_SOURCE_LABEL = "これグラ";
+// 解析结果缓存 TTL = 24h（一页即一期，URL 就是它的 id）
 const ns_gbf_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // 表头认这一列（两张活动表都有；报表/商城表没有 ⇒ 天然被过滤掉）
 const ns_gbf_DATE_HEAD = "開催日時";
@@ -13410,9 +14704,15 @@ const ns_gbf_DATE_HEAD = "開催日時";
 const ns_gbf_RANGE_RE = /(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?\s*[～~]\s*(?:(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?)?/;
 // 占位名：整格就是一对括号（`（不明）` / `（SHAMAN KING）`）
 const ns_gbf_PLACEHOLDER_RE = /^（[^）]*）$/;
+// 月号标题：`これからの『グランブルーファンタジー』2026年12月号`（引号兼容全角/半角）
+const ns_gbf_ISSUE_SUBJECT_RE = /^これからの[『「]グランブルーファンタジー[』」]\s*(\d{4})\s*年\s*(\d{1,2})\s*月号/;
+// 月号正文的档期：`12/7（月）17:00 ～ 12/14（月）16:59`（星期可缺、时刻可缺 ⇒ 缺时刻按仓库通用约定补 00:00 / 23:59）
+const ns_gbf_OFFICIAL_WINDOW_RE = /(\d{1,2})\/(\d{1,2})(?:\s*[（(][^）)]*[）)])?\s*(?:(\d{1,2}):(\d{2}))?\s*[～〜~]\s*(\d{1,2})\/(\d{1,2})(?:\s*[（(][^）)]*[）)])?\s*(?:(\d{1,2}):(\d{2}))?/;
+// 年份就近推定的允许半径（月号发布日 ±45 天；月号只预告当月与跨月条目）
+const ns_gbf_ISSUE_RADIUS_MS = 45 * 24 * 60 * 60 * 1000;
 //#endregion
 
-//#region ② 碧蓝幻想：纯解析（HTML → 条目事实）
+//#region ② 碧蓝幻想：旧 wiki 纯解析（HTML → 条目事实；2026-12-03 起只服务手动备选源）
 // `<table>` 块（PukiWiki 1.5.2 的活动表没有嵌套表，非贪婪切即可）
 function ns_gbf_tablesOf(html) {
 	return [...String(html == null ? "" : html).matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map((m) => m[1]);
@@ -13487,9 +14787,174 @@ function ns_gbf_itemsOf(html, tz = ns_gbf_TZ) {
 }
 //#endregion
 
-//#region ③ 碧蓝幻想：抓取器（契约：async (url, signal, tz, now = nowMs()) → 载荷 | null）
+//#region ③ 碧蓝幻想：官方月度前瞻（Kuroco 列表 JSON → 条目事实）
+// 列表 JSON → 月号数组（**结构异常才抛**；一期都没有 ⇒ 抛 `gbf-events-changed:no-issue`）
+//   每期：`{ topicsId, year, month, subject, ymd, content }` —— `content` 是该月号的完整正文 HTML。
+function ns_gbf_officialIssuesOf(text) {
+	let json;
+	try { json = JSON.parse(String(text == null ? "" : text)); } catch (e) { throw new Error("gbf-events-changed:bad-json"); }
+	const list = json && Array.isArray(json.list) ? json.list : null;
+	if (!list) throw new Error("gbf-events-changed:no-list");
+	const issues = [];
+	for (const it of list) {
+		if (!it || typeof it !== "object") continue;
+		const m = ns_gbf_ISSUE_SUBJECT_RE.exec(String(it.subject == null ? "" : it.subject));
+		if (!m) continue;
+		const year = +m[1], month = +m[2];
+		if (!(year >= 2014 && year <= 2100 && month >= 1 && month <= 12)) continue;
+		const content = typeof it.content === "string" ? it.content : "";
+		if (!content.trim()) throw new Error("gbf-events-changed:no-content");
+		issues.push({
+			topicsId: it.topics_id == null ? "" : String(it.topics_id),
+			year, month,
+			subject: String(it.subject),
+			ymd: String(it.ymd == null ? "" : it.ymd),
+			content
+		});
+	}
+	if (issues.length === 0) throw new Error("gbf-events-changed:no-issue");
+	// 期号从新到旧（同一期只留一条；page 2 补抓时可能重复）
+	issues.sort((a, b) => (b.year - a.year) || (b.month - a.month) || ((b.topicsId > a.topicsId) ? 1 : -1));
+	const out = [];
+	const seen = new Set();
+	for (const x of issues) {
+		const k = `${x.year}-${x.month}`;
+		if (seen.has(k)) continue;
+		seen.add(k);
+		out.push(x);
+	}
+	return out;
+}
+// 月号 → 年份推定的锚点（发布日 12:00 JST；`ymd` 缺失/非法时退回当月 1 日）
+function ns_gbf_officialAnchorTsOf(issue, tz = ns_gbf_TZ) {
+	const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(issue && issue.ymd || ""));
+	if (m) return sourceInstant(+m[1], +m[2], +m[3], 12, 0, tz);
+	return sourceInstant(issue.year, issue.month, 1, 12, 0, tz);
+}
+// 月号正文里的 `M/D HH:MM` → 绝对时刻：按锚点就近取年（±45 天）；推不出 ⇒ null
+function ns_gbf_officialPointOf(month, day, hour, minute, anchorTs, tz) {
+	if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+	const base = wallOf(anchorTs, tz);
+	let best = null;
+	for (const y of [base.y - 1, base.y, base.y + 1]) {
+		const ts = sourceInstant(y, month, day, hour, minute, tz);
+		if (ts - anchorTs < -ns_gbf_ISSUE_RADIUS_MS || ts - anchorTs > ns_gbf_ISSUE_RADIUS_MS) continue;
+		if (best == null || Math.abs(ts - anchorTs) < Math.abs(best - anchorTs)) best = ts;
+	}
+	return best;
+}
+// 一个小节里 `<h4>開催期間</h4>` 之后的第一段档期文本 → `{ startTs, endTs, raw, display }`
+//   · 没有 `開催期間` 小节 / 抽不到 `M/D（曜）HH:MM ～ M/D（曜）HH:MM` ⇒ null（该条目不产出）
+//   · 只写 `M/D`（无时刻）⇒ 起点 00:00 / 终点 23:59（仓库通用约定）
+function ns_gbf_officialWindowOf(sectionHtml, anchorTs, tz = ns_gbf_TZ) {
+	const src = String(sectionHtml == null ? "" : sectionHtml);
+	const heads = [...src.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
+	const at = heads.findIndex((h) => htmlTextTight(h[2]).trim() === "開催期間");
+	if (at < 0) return null;
+	const from = heads[at].index + heads[at][0].length;
+	const to = at + 1 < heads.length ? heads[at + 1].index : src.length;
+	const block = src.slice(from, to);
+	const text = htmlTextTight(block).replace(/\s+/g, " ");
+	const m = ns_gbf_OFFICIAL_WINDOW_RE.exec(text);
+	if (!m) return null;
+	const startTs = ns_gbf_officialPointOf(+m[1], +m[2], m[3] != null ? +m[3] : 0, m[4] != null ? +m[4] : 0, anchorTs, tz);
+	if (startTs == null) return null;
+	let endTs = null;
+	if (m[5] != null) {
+		const endMonth = +m[5], endDay = +m[6], endHour = m[7] != null ? +m[7] : 23, endMinute = m[8] != null ? +m[8] : 59;
+		if (endMonth < 1 || endMonth > 12 || endDay < 1 || endDay > 31 || endHour > 23 || endMinute > 59) return null;
+		// 终点：不早于起点的最近一年（跨年窗口 `12/29 ～ 1/5` 的终点落在次年）
+		const startWall = wallOf(startTs, tz);
+		for (const y of [startWall.y, startWall.y + 1]) {
+			const ts = sourceInstant(y, endMonth, endDay, endHour, endMinute, tz);
+			if (ts > startTs) { endTs = ts; break; }
+		}
+		if (endTs == null || endTs - startTs > ns_gbf_ISSUE_RADIUS_MS) return null;
+	}
+	const raw = m[0].replace(/\s+/g, " ").trim();
+	return { startTs, endTs, raw, display: endTs != null ? fmtWindow(startTs, endTs, tz) : raw };
+}
+// 月号正文 → 条目事实数组（只认 `<h1>イベント「…」開催`；窗口抽不到的条目不产出）
+//   结构异常（一条 `<h1>` 都没有）⇒ 抛 `gbf-events-changed:no-section`
+function ns_gbf_officialItemsOf(html, issue, tz = ns_gbf_TZ) {
+	const src = String(html == null ? "" : html);
+	const anchorTs = ns_gbf_officialAnchorTsOf(issue, tz);
+	const starts = [];
+	for (const m of src.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)) {
+		starts.push({ at: m.index, end: m.index + m[0].length, head: htmlTextTight(m[1]).trim() });
+	}
+	if (starts.length === 0) throw new Error("gbf-events-changed:no-section");
+	const items = [];
+	const seen = new Set();
+	for (let i = 0; i < starts.length; i++) {
+		const body = src.slice(starts[i].end, i + 1 < starts.length ? starts[i + 1].at : src.length);
+		// `イベント「四象降臨」開催` / `新イベント「レリキア・ディ・リナシタ」開催`
+		const nameM = /^(?:新)?イベント[「『]([^」』]+)[」』][^。]{0,24}開催/.exec(starts[i].head);
+		if (!nameM) continue;                          // サイドストーリー / キャンペーン / 商品 等不是"活动"
+		const win = ns_gbf_officialWindowOf(body, anchorTs, tz);
+		if (!win) continue;                            // 没有 `開催期間` ⇒ 不产出（不猜终点）
+		const name = nameM[1].trim();
+		if (!name) continue;
+		const key = `${name}|${win.startTs}|${win.endTs}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		items.push({
+			_i: items.length,
+			event: name,
+			category: "",
+			startTs: win.startTs, endTs: win.endTs,
+			raw: win.raw, display: win.display
+		});
+	}
+	return items;
+}
+// 列表接口 URL 的翻页（`pageID=N`；没有该参数就补一个）
+function ns_gbf_officialPageUrl(url, page) {
+	const u = String(url == null ? "" : url).trim() || ns_gbf_OFFICIAL_URL;
+	const n = Math.max(1, Math.floor(Number(page) || 1));
+	if (/[?&]pageID=\d+/.test(u)) return u.replace(/([?&])pageID=\d+/, "$1pageID=" + n);
+	return u + (u.includes("?") ? "&" : "?") + "pageID=" + n;
+}
+//#endregion
+
+//#region ④ 碧蓝幻想：抓取器（契约：async (url, signal, tz, now = nowMs()) → 载荷 | null）
 let ns_gbf_cache = null;                           // { url, at, items }
 function ns_gbf_resetCache() { ns_gbf_cache = null; }
+// 官方月度前瞻：1 次列表请求（必要时补第 2 页）→ 当月号 + 上一月号 → 条目事实
+async function ns_gbf_officialEvents(url, signal, tz = ns_gbf_TZ, now = nowMs()) {
+	const key = String(url == null ? "" : url).trim() || ns_gbf_OFFICIAL_URL;
+	const at = typeof now === "number" && Number.isFinite(now) ? now : nowMs();
+	const hit = ns_gbf_cache;
+	let items;
+	if (hit && hit.url === key && at >= hit.at && at - hit.at < ns_gbf_CACHE_TTL_MS) items = hit.items;
+	else {
+		let issues = ns_gbf_officialIssuesOf(await fetchText(key, { mode: "proxy", signal }));
+		if (issues.length < 2) {
+			// page 1 里凑不齐一期以上（例如月底新闻太多把上一月号挤到第 2 页）⇒ 补抓 page 2
+			const page2 = ns_gbf_officialPageUrl(key, 2);
+			const more = ns_gbf_officialIssuesOf(await fetchText(page2, { mode: "proxy", signal }));
+			const seen = new Set(issues.map((x) => `${x.year}-${x.month}`));
+			issues = issues.concat(more.filter((x) => !seen.has(`${x.year}-${x.month}`)));
+			issues.sort((a, b) => (b.year - a.year) || (b.month - a.month));
+		}
+		const target = issues.slice(0, 2);          // 当月号 + 上一月号（跨月条目）
+		const seen = new Set();
+		items = [];
+		for (const issue of target) {
+			for (const it of ns_gbf_officialItemsOf(issue.content, issue, tz)) {
+				const k = `${it.event}|${it.startTs}|${it.endTs}`;
+				if (seen.has(k)) continue;
+				seen.add(k);
+				it._i = items.length;
+				items.push(it);
+			}
+		}
+		ns_gbf_cache = { url: key, at, items };
+	}
+	if (items.length === 0) return null;            // 两期都没有可用窗口 ⇒ 不当"有活动"
+	return ns_bwiki_eventPayload(items, tz, at, 0, "gbf");
+}
+// 旧 wiki 活动一览（手动备选源；站已被 WAF 挑战页顶掉，切过去会如实报错）
 async function ns_gbf_events(url, signal, tz = ns_gbf_TZ, now = nowMs()) {
 	const key = String(url == null ? "" : url).trim() || ns_gbf_EVENTS_URL;
 	const at = typeof now === "number" && Number.isFinite(now) ? now : nowMs();
@@ -13507,7 +14972,8 @@ async function ns_gbf_events(url, signal, tz = ns_gbf_TZ, now = nowMs()) {
 //#endregion
 
 // 碧蓝幻想：**卡池侧留空**（`url: ""` + 不写 `source` ⇒ 设置页/面板显示「未配置」，不发请求）；
-// 活动侧 = gbf-wiki 的活动一览（标签逐字「wiki 活动一览（gbf-wiki）」）。
+// 活动侧默认 = 官方月度前瞻「これからの『グランブルーファンタジー』」（来源标签按用户口径用通称「これグラ」）；
+// 旧 gbf-wiki 活动一览保留为手动备选（标签逐字「wiki 活动一览（gbf-wiki）」）。
 registerSource({
 	id: "gbf",
 	// 卡池侧未配置（`url` 为空）⇒ 出厂隐藏（用户 2026-11-19 口径）。
@@ -13516,11 +14982,15 @@ registerSource({
 	name: "碧蓝幻想·日服",
 	icon: ns_gbf_ICON,
 	url: "",
-	eventUrl: ns_gbf_EVENTS_URL,
-	eventSource: ns_gbf_SOURCE_LABEL
+	eventUrl: ns_gbf_OFFICIAL_URL,
+	eventSource: ns_gbf_OFFICIAL_SOURCE_LABEL,
+	eventAltSources: [
+		{ label: ns_gbf_SOURCE_LABEL, url: ns_gbf_EVENTS_URL, fetcher: "gbf-wiki-event" }
+	]
 });
 EVENT_FETCHERS["gbf"] = Object.assign(EVENT_FETCHERS["gbf"] || {}, {
-	default: (url, signal, tz, now) => ns_gbf_events(url, signal, tz, now)
+	default: (url, signal, tz, now) => ns_gbf_officialEvents(url, signal, tz, now),
+	"gbf-wiki-event": (url, signal, tz, now) => ns_gbf_events(url, signal, tz, now)
 });
 
 
@@ -18577,273 +20047,6 @@ GACHA_FETCHERS["tof"] = (url, signal, tz, now) => ns_tof_gacha(url, signal, tz, 
 			return hlrEventPayloadOf(rows, tz, at);
 		}
 
-// ══════════════════════════════════════════════════════════════════════════════
-		// 时空中的绘旅人 · B 站官方公告（**备选源**，2026-12-01 接入；默认源一字未改）
-		//
-		// ── 为什么加（2026-12-01 维护者拍板）──────────────────────────────────────────
-		//  官网自 11-20 起停更（最后 official=11-17 / update=11-20），11/26 的「不停服更新公告」
-		//  只发在 B 站与公众号、**没有发到官网** ⇒ 官网默认源在空窗期只能如实 null（见文件顶 12-01 段）。
-		//  维护者要求：卡池侧与活动侧各加一条**手动备选**，用户自己切；不自动兜底。
-		//
-		// ── 接口（2026-12-01 实测，公开、无需签名 / 无需 cookie）──────────────────────
-		//  官方认证账号 mid=441833336（`search/type?search_type=bili_user` 首条：
-		//    official.type=1 / title=「时空中的绘旅人手游官方账号」/ 粉丝 85.8 万）。
-		//  列表：GET https://api.bilibili.com/x/polymer/web-dynamic/desktop/v1/feed/space?host_mid=441833336
-		//        200 / 63,624 B / `data.items` 12 条 / `data.offset` + `has_more` 翻页。
-		//        每条的正文 = `modules[].module_desc.rich_text_nodes[].text` 拼起来（**全文**，
-		//        实测 104~681 字，卡池/活动/档期都在里面）⇒ **不需要详情请求**。
-		//  这条路是逐个试出来的（报告里留证）：
-		//    · `…/v1/feed/space`（非 desktop）无 wbi ⇒ 412 "request was banned"；
-		//    · `api.vc.bilibili.com/.../space_history`（旧接口）⇒ 404 已下线；
-		//    · `x/space/article`（专栏列表）200 但 `summary` **硬截断 255 字**，卡池正文读不到；
-		//    · `x/article/view`（专栏详情）⇒ -509 频控，需 cookie/sign。
-		//  ⇒ 只有 desktop 动态流这一条公开路径能同时拿到"标题 + 全文 + 发布时间"。
-		//
-		// ── 与官网口径的唯一差异（必须知道）：起点「更新后」──────────────────────────────
-		//  B 站公告把起点写成「12月3日更新后」，**不带钟点**。官网口径是"起点未知 ⇒ 不参与在期判定"，
-		//  照搬的话这条备选源永远出不了数据（当期池也判不出来）。这里按源站自己的事实锚定：
-		//  官方 6/6 期学院公告都写「09:30 - 10:30 不停服更新」⇒ `更新后 = 10:30`。
-		//  `raw` 仍逐字保留源站原文（`11月26日更新后 ~ 12月6日05:00`），`display` 用锚定后的钟点
-		//  ——与 wqmt「开服后 ⇒ 维护窗口结束时刻」同一口径（见 30-game-aisno.js 的 WQMT_OPEN_*）。
-		//  已知边界：若某期维护不是 09:30-10:30，起点会偏 ≤1 小时；只影响"刚开服那一小时"的在期判定。
-		//
-		// ── 失败语义（与默认源一致）──────────────────────────────────────────────────
-		//  HTTP 非 2xx / 响应不是 JSON / 没有 `data.items` / 条目里一条正文都读不出 ⇒ 抛错
-		//  （`hlr-bili-json` / `hlr-bili-empty`），不静默成未公布；没有覆盖 now 的窗口 ⇒ null。
-		const HLR_BILI_URL = "https://api.bilibili.com/x/polymer/web-dynamic/desktop/v1/feed/space?host_mid=441833336";
-		const HLR_BILI_REFERER = "https://space.bilibili.com/441833336/dynamic";
-		// 12 条一页；当期窗口通常在最新一页里 ⇒ 首页有覆盖 now 的窗口就停（够用即停）。
-		const HLR_BILI_MAX_PAGES = 2;
-		// 「更新后」的钟点锚（依据见上：学院公告 09:30 - 10:30 不停服更新）。
-		const HLR_BILI_OPEN_H = 10, HLR_BILI_OPEN_MI = 30;
-
-		function hlrTsYearOf(ts, tz) {
-			const off = typeof tzOffsetMinutesAt === "function" ? tzOffsetMinutesAt(tz, ts) : 480;
-			return new Date(ts + off * 60000).getUTCFullYear();
-		}
-
-		// 动态 JSON → [{ id, ts, year, text }]（文档顺序 = 从新到旧）。结构异常抛 hlr-bili-*。
-		function hlrBiliPostsOf(json, tz) {
-			const items = json && json.data && json.data.items;
-			if (!Array.isArray(items)) throw new Error("hlr-bili-json");
-			const out = [];
-			for (const it of items) {
-				const mods = Array.isArray(it && it.modules) ? it.modules : [];
-				let author = null, desc = null;
-				for (const m of mods) {
-					if (m && m.module_author && !author) author = m.module_author;
-					if (m && (m.module_desc || m.module_dynamic) && !desc) desc = m.module_desc || m.module_dynamic;
-				}
-				const ts = author && typeof author.pub_ts === "number" ? author.pub_ts * 1000 : null;
-				let text = "";
-				if (desc && Array.isArray(desc.rich_text_nodes)) text = desc.rich_text_nodes.map((n) => (n && n.text) || "").join("");
-				else if (desc && typeof desc.text === "string") text = desc.text;
-				text = String(text || "").replace(/\r/g, "").trim();
-				if (ts == null || !text) continue;
-				out.push({ id: String((it && it.id_str) || ""), ts, year: hlrTsYearOf(ts, tz), text });
-			}
-			if (out.length === 0) throw new Error("hlr-bili-empty");
-			return out;
-		}
-
-		// ── 窗口：起点「M月D日更新后」或「M月D日HH:MM」，终点必须带钟点 ──────────────────
-		// 与官网 `hlrWindowsOf` 分开写（官网那边不认「更新后」是既定口径、有回归 ⑨ 钉着），
-		// 但产出的行事实形状完全相同：{ startTs, endTs, raw, display, at, endAt }。
-		const HLR_BILI_START_RE = /(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(?:(\d{1,2})\s*[:：]\s*(\d{2})|(更新后|维护后|开服后))/g;
-		const HLR_BILI_END_RE = /(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})\s*[:：]\s*(\d{2})/g;
-
-		function hlrBiliWindowsOf(text, refYear, tz = HLR_TZ) {
-			const s = String(text == null ? "" : text);
-			const starts = [];
-			let m;
-			HLR_BILI_START_RE.lastIndex = 0;
-			while ((m = HLR_BILI_START_RE.exec(s))) {
-				if (m[0] === "") { HLR_BILI_START_RE.lastIndex++; continue; }
-				const rel = m[6] != null;
-				starts.push({
-					at: m.index, end: m.index + m[0].length,
-					y: m[1] != null ? +m[1] : null, mo: +m[2], d: +m[3],
-					h: rel ? HLR_BILI_OPEN_H : +m[4], mi: rel ? HLR_BILI_OPEN_MI : +m[5],
-					raw: m[0].replace(/\s+/g, " ").trim()
-				});
-			}
-			const out = [];
-			const seen = new Set();
-			for (const a of starts) {
-				HLR_BILI_END_RE.lastIndex = a.end;
-				const b = HLR_BILI_END_RE.exec(s);
-				if (!b) continue;
-				// 两端之间只许出现连接符（`-~—–至到`），否则不是同一个窗口
-				if (!HLR_CONNECTOR_RE.test(s.slice(a.end, b.index))) continue;
-				const startY = a.y != null ? a.y : (Number.isFinite(refYear) ? refYear : null);
-				if (startY == null) continue;
-				const endY = b[1] != null ? +b[1] : startY + (endsNextYear(a.mo, a.d, +b[2], +b[3]) ? 1 : 0);
-				const startTs = sourceInstant(startY, a.mo, a.d, a.h, a.mi, tz);
-				const endTs = sourceInstant(endY, +b[2], +b[3], +b[4], +b[5], tz);
-				if (!(endTs > startTs)) continue;
-				const key = startTs + "|" + endTs;
-				if (seen.has(key)) continue;
-				seen.add(key);
-				const bRaw = b[0].replace(/\s+/g, " ").trim();
-				out.push({
-					at: a.at, endAt: b.index + b[0].length,
-					startTs, endTs,
-					raw: `${a.raw} ~ ${bRaw}`,
-					display: fmtWindow(startTs, endTs, tz)
-				});
-			}
-			return out;
-		}
-
-		// 窗口所在的那"一段"（动态正文按 `\n` 分行、空行分段）：
-		// 段 = 从窗口所在行起，到**下一个空行**为止 —— 卡池名在窗口那行、角色（SSR[…]）在紧跟的
-		// `►` 行里，所以必须取整段，只取一行会漏角色。
-		function hlrBiliBlockAt(text, at, endAt) {
-			const s = String(text == null ? "" : text);
-			const from = s.lastIndexOf("\n", Math.max(0, at - 1)) + 1;
-			let scan = endAt;
-			let blank = -1;
-			while (true) {
-				const nl = s.indexOf("\n", scan);
-				if (nl < 0) break;
-				let next = nl + 1;
-				while (next < s.length && (s[next] === " " || s[next] === "\t")) next++;
-				if (next >= s.length) break;
-				if (s[next] === "\n") { blank = next; break; }
-				scan = next;
-			}
-			const to = blank < 0 ? s.length : blank;
-			return s.slice(from, to).replace(/\s+/g, " ").trim();
-		}
-
-		// 动态开头那段体裁标题 `【…】`；去掉体裁尾巴（`·卡池复刻` / `·画廊返场` / `·活动玩法`…）
-		const HLR_BILI_TITLE_RE = /【([^】]{2,40})】/;
-		const HLR_BILI_TITLE_TAIL_RE = /\s*[·|｜]\s*(?:卡池复刻|卡池|画廊返场|画廊|活动玩法及福利一览|活动玩法|活动及礼包返场|礼包一览|限时营业|角色服装返场|服装返场|表情上架|服装上架)\s*$/;
-		function hlrBiliHeadingOf(text) {
-			const m = HLR_BILI_TITLE_RE.exec(String(text == null ? "" : text));
-			return m ? m[1].trim() : "";
-		}
-		function hlrBiliTitleOf(text) {
-			const h = hlrBiliHeadingOf(text);
-			return h ? h.replace(HLR_BILI_TITLE_TAIL_RE, "").trim() : "";
-		}
-
-		// 卡池名（源站原文，不改写）：优先「画廊[池名]」，再 `[X]画廊/卡池`，再 `「X」卡池/画廊`，最后退回标题
-		function hlrBiliPoolNameOf(line, title) {
-			const s = String(line == null ? "" : line);
-			// `[画廊]同期开启「黑暗的远山」「代号：归零」卡池复刻` ⇒ 取**第一个**「黑暗的远山」
-			let m = /((?:「[^」]{1,24}」\s*){2,})(?:卡池|画廊)/.exec(s);
-			if (m) {
-				const first = /「([^」]{1,24})」/.exec(m[1]);
-				if (first) return first[1].trim();
-			}
-			m = /画廊\s*[\[【]([^\]】]{1,24})[\]】]/.exec(s);
-			if (m) return m[1].trim();
-			m = /[\[【]([^\]】]{1,24})[\]】]\s*(?:画廊|卡池)/.exec(s);
-			if (m) return m[1].trim();
-			m = /「([^」]{1,24})」\s*(?:卡池|画廊)/.exec(s);
-			if (m) return m[1].trim();
-			m = /「([^」]{1,24})」[^，。\n]{0,6}(?:画廊|卡池)/.exec(s);
-			if (m) return m[1].trim();
-			return hlrBiliTitleOf(s) || String(title || "");
-		}
-
-		// 活动名：先找源站自己写的「[X]活动开启」/「X」活动…，再退回体裁标题；
-		// 体裁标题里明显是卡池/礼包/服装/表情/私语/布告栏的**不当活动名**（返回 ""）。
-		const HLR_BILI_EVENT_TAIL_BAD_RE = /卡池|画廊|礼包|服装|表情|私语|语音|布告栏|日常|常驻|返场|上架|复刻/;
-		function hlrBiliEventNameOf(line, title) {
-			const s = String(line == null ? "" : line);
-			let m = /[\[【]([^\]】]{2,24})[\]】]\s*活动(?:开启|上线|期间)/.exec(s);
-			if (m) return m[1].trim();
-			m = /「([^」]{2,24})」\s*活动(?:开启|上线|期间|时间)/.exec(s);
-			if (m) return m[1].trim();
-			const t = String(title == null ? "" : title).trim();
-			if (!t || HLR_BILI_EVENT_TAIL_BAD_RE.test(t)) return "";
-			return t;
-		}
-
-		// 一篇动态 → 卡池行 / 活动行（两侧共用窗口解析，按段落判归属）
-		function hlrBiliRowsOf(post, tz) {
-			const gacha = [], event = [];
-			if (!post || !post.text) return { gacha, event };
-			const title = hlrBiliTitleOf(post.text);
-			const heading = hlrBiliHeadingOf(post.text);
-			for (const w of hlrBiliWindowsOf(post.text, post.year, tz)) {
-				const block = hlrBiliBlockAt(post.text, w.at, w.endAt);
-				const isPool = /画廊|卡池/.test(block);
-				if (isPool) {
-					const banner = hlrBiliPoolNameOf(block, title);
-					if (banner) gacha.push({ banner, roles: hlrRolesOf(block), title, name: banner, ...w });
-					continue;                 // 卡池段只当卡池，不重复当活动（与官网"标题分流"同口径）
-				}
-				const name = hlrBiliEventNameOf(block, title);
-				// 体裁标题（原文，去掉尾巴之前）里是礼包/服装/表情/私语/布告栏的，不当活动名
-				if (name && !HLR_BILI_EVENT_TAIL_BAD_RE.test(heading)) event.push({ ...w, title, name });
-			}
-			return { gacha, event };
-		}
-
-		// 列表：{ url, signal, tz, want } → 行事实数组。列表 1~2 次请求（够用即停），无详情请求。
-		async function hlrBiliCollect(url, signal, tz, want, at) {
-			const base = String(url == null ? "" : url).trim() || HLR_BILI_URL;
-			const rows = [];
-			let offset = "";
-			for (let page = 1; page <= HLR_BILI_MAX_PAGES; page++) {
-				const pageUrl = offset
-					? base + (base.includes("?") ? "&" : "?") + "offset=" + encodeURIComponent(offset)
-					: base;
-				let json = await fetchJson(pageUrl, { signal, mode: "proxy", referer: HLR_BILI_REFERER });
-				let posts;
-				try {
-					posts = hlrBiliPostsOf(json, tz);
-				} catch (e) {
-					// 实测（2026-12-01）：同一 IP 连着打两次，偶发回 200 + **空 items**（不是结构变化）。
-					// 只对首页重试一次（等 500ms），仍空才抛 —— 失败要报失败，不能静默成未公布。
-					if (page !== 1 || String(e && e.message) !== "hlr-bili-empty") throw e;
-					await new Promise((r) => coreEnv.timer.setTimeout(r, 500));
-					json = await fetchJson(pageUrl, { signal, mode: "proxy", referer: HLR_BILI_REFERER });
-					posts = hlrBiliPostsOf(json, tz);
-				}
-				for (const p of posts) {
-					const r = hlrBiliRowsOf(p, tz);
-					for (const row of want === "gacha" ? r.gacha : r.event) rows.push(row);
-				}
-				// 够用即停：已拿到覆盖 now 的窗口就不再翻页
-				if (rows.some((r) => coversNow(r, at))) break;
-				const d = json && json.data ? json.data : {};
-				if (!d.has_more || !d.offset) break;
-				offset = String(d.offset);
-			}
-			return rows;
-		}
-
-		async function fetchHlrBiliGacha(url, signal, tz = HLR_TZ) {
-			const at = nowMs();
-			const rows = await hlrBiliCollect(url, signal, tz, "gacha", at);
-			// 同一口池可能被多篇动态报到（卡池稿 + 活动稿）⇒ 按 窗口+池名 去重（先入队者为新）
-			const seen = new Set();
-			const uniq = rows.filter((r) => {
-				const key = r.startTs + "|" + r.endTs + "|" + r.banner;
-				if (seen.has(key)) return false;
-				seen.add(key);
-				return true;
-			});
-			return hlrGachaPayloadOf(uniq, tz, at);
-		}
-
-		async function fetchHlrBiliEvents(url, signal, tz = HLR_TZ) {
-			const at = nowMs();
-			const rows = await hlrBiliCollect(url, signal, tz, "event", at);
-			const seen = new Set();
-			const uniq = rows.filter((r) => {
-				const key = r.startTs + "|" + r.endTs + "|" + r.name;
-				if (seen.has(key)) return false;
-				seen.add(key);
-				return true;
-			});
-			return hlrEventPayloadOf(uniq, tz, at);
-		}
-
 		// ── 条目 ──
 		registerSource({
 			id: "hlr",
@@ -18853,23 +20056,20 @@ GACHA_FETCHERS["tof"] = (url, signal, tz, now) => ns_tof_gacha(url, signal, tz, 
 			icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/1d/2b/48/1d2b48c5-4cdd-ec4b-80a5-336e3574c6ca/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg",
 			source: "官网新闻",
 			url: HLR_LIST_URL,
+			altSources: [{label: "TapTap", url: "https://www.taptap.cn/app/173797/topic?type=official", fetcher: "hlr-taptap"}],
 			// 活动侧默认地址仍写官方列表：抓取器**同时抓两类**（官方通稿在前、学院公告在后），
 			// 官方通稿在前 ⇒ 同一窗口两类都报到时保留通稿那条（名字更好）。来源标签如实写全。
 			eventSource: "官网新闻 + 学院公告",
 			eventUrl: HLR_LIST_URL,
-			// 备选（手动切换）：B 站官方公告。label 是**占位**名，等维护者定稿；不要自己加后缀。
-			// 默认源不自动兜底、也不自动降级 —— 用户自己在设置页切。
-			altSources: [{ label: "B站官方公告", url: HLR_BILI_URL, fetcher: "hlr-bili" }],
-			eventAltSources: [{ label: "B站官方公告", url: HLR_BILI_URL, fetcher: "hlr-bili-events" }]
+			eventAltSources: [{label: "TapTap", url: "https://www.taptap.cn/app/173797/topic?type=official", fetcher: "hlr-taptap"}],
 		});
 
+		GACHA_FETCHERS["hlr-taptap"] = (url, signal, tz) => fetchAnnouncementCalendar(url, signal, tz, "hlr", 173797);
 		GACHA_FETCHERS["hlr"] = (url, signal, tz) => fetchHlrGacha(url, signal, tz);
 		EVENT_FETCHERS["hlr"] = {
 			default: (url, signal, tz) => fetchHlrEvents(url, signal, tz),
-			// 备选（B 站官方公告）——两张表各挂一个键，键名与注册项里 fetcher 字段逐字一致。
-			"hlr-bili": (url, signal, tz) => fetchHlrBiliEvents(url, signal, tz)
+			"hlr-taptap": GACHA_FETCHERS["hlr-taptap"]
 		};
-		GACHA_FETCHERS["hlr-bili"] = (url, signal, tz) => fetchHlrBiliGacha(url, signal, tz);
 
 		// ══════════════════════════════════════════════════════════════════════════════
 		// 阴阳师（国服）：官网公告 `/news/update/`（**静态列表页**）→ 当期详情正文
@@ -18910,6 +20110,11 @@ GACHA_FETCHERS["tof"] = (url, signal, tz, now) => ns_tof_gacha(url, signal, tz, 
 		//         多位于一行 ⇒ 整行原样当 roles，不拆不改写；没有就空串）。
 		//         它每 2 周轮换一期、与限时召唤并行 ⇒ 外显仍由 `fetchYysGacha` 按「覆盖 now 且
 		//         结束最早」选，轮换池只作为「限时池结束后仍在期」的当期来源（实测 11-23 只有它）。
+		//         ⚠️ 2026-12-02 维护后源站换了段头措辞：`6.「今忆召唤」活动焕新！`，档期标签也从
+		//            `※召唤时间` 变成 `※首期召唤时间`，UP 范围从 `※概率UP式神` 变成
+		//            `※自选概率UP式神范围`（下面先有一行 `式神时间范围：…`，再一行才是角色）⇒
+		//            段头不再绑措辞、标签都按「可选前缀」认（见 YYS_ROTATING_RE / YYS_SUMMON_TIME_RE /
+		//            YYS_UP_ROLES_RE）；真夹具 = yys-update-detail-20261201。
 		//         ⚠️ 它与限时召唤共用同一套窗口口径：`维护后` 只认同篇公告的 `※维护时间` 锚点，
 		//         解析不出就不产出（不猜钟点）。
 		//   活动：编号条目里**第一个带标签的窗口**（标签 = `活动时间/开放时间/开启时间/活动日期`，
@@ -19033,13 +20238,17 @@ GACHA_FETCHERS["tof"] = (url, signal, tz, now) => ns_tof_gacha(url, signal, tz, 
 		const YYS_SUMMON_RE = /「([^」]+)」\s*(?:限时)?召唤活动/;
 		const YYS_ROLE_RE = /(?:SP|SSR|UR|SR|R)阶式神\s*([^\s（(，,。、！!）)】]+)/;
 
-		// 轮换池（今忆召唤一类）：段头 `12.「今忆召唤」概率UP式神更新`；档期与角色都是**标签 + 下一行**
-		// （`※召唤时间` / `※概率UP式神`，同行 `※召唤时间：…` 也吃）。与上面的限时召唤同形状输出。
-		// ⚠️ 段头必须带 `概率UP式神更新`：只认「XX」召唤会误吃正文里「「同辉召唤」限时开启」这类
-		//    没有档期的子活动（11-10 公告里同辉召唤就只写「限时开启」，没有独立档期 ⇒ 不能当条目产出）。
-		const YYS_ROTATING_RE = /^「([^」]+)」\s*概率\s*UP\s*式神更新/i;
-		const YYS_SUMMON_TIME_RE = /^(?:[※*·●▸➤〓【\[]\s*)?召唤时间\s*[】\]]?\s*[：:]?\s*(.*)$/;
-		const YYS_UP_ROLES_RE = /^(?:[※*·●▸➤〓【\[]\s*)?概率\s*UP\s*式神\s*[】\]]?\s*[：:]?\s*(.*)$/i;
+		// 轮换池（今忆召唤一类）：段头首行带「池名」，段内带 `(首期|第N期|本期)?召唤时间` 标签 ⇒ 一条池。
+		// 不能只认 `「XX」召唤`：正文里「「同辉召唤」限时开启」这类子活动没有独立档期，会误吃成条目；
+		// 本段把**档期标签**当硬锚点，段头措辞不参与判定（源站换过措辞，见下）。
+		// 轮换池段头：**只认首行的「池名」**，不绑段头措辞 —— 实测源站同一口径有两种写法：
+		//   `12.「今忆召唤」概率UP式神更新`（11-10 公告）/ `6.「今忆召唤」活动焕新！`（12-01 公告）；
+		//   旧口径绑死 `概率UP式神更新` ⇒ 12-01 起整段漏掉，卡池侧 nomatch（2026-12-03 报告）。
+		const YYS_ROTATING_RE = /^「([^」]+)」/;
+		// 档期标签：`召唤时间` / `首期召唤时间` / `第N期召唤时间` / `本期召唤时间`（12-01 公告用「首期」）。
+		const YYS_SUMMON_TIME_RE = /^(?:[※*·●▸➤〓【\[]\s*)?(?:首期|第\s*\d+\s*期|本期|下期)?\s*召唤时间\s*[】\]]?\s*[：:]?\s*(.*)$/;
+		// 角色标签：`概率UP式神`（11-10）/ `自选概率UP式神范围`（12-01，标签下多一行「式神时间范围」）。
+		const YYS_UP_ROLES_RE = /^(?:[※*·●▸➤〓【\[]\s*)?(?:自选)?\s*概率\s*UP\s*式神\s*(?:范围)?\s*[】\]]?\s*[：:]?\s*(.*)$/i;
 
 		function yysGachaRowsOf(blocks, tz, refYear, anchor) {
 			const out = [];
@@ -19059,22 +20268,34 @@ GACHA_FETCHERS["tof"] = (url, signal, tz, now) => ns_tof_gacha(url, signal, tz, 
 					out.push({ banner: sm[1].trim(), roles: rm ? rm[1].trim() : "", ...win });
 					continue;
 				}
-				// 轮换池：段头去掉 `N.` 前缀后匹配；档期/角色都按标签取（标签单独一行 + 下一行，或同行）
+				// 轮换池（今忆召唤一类）：段头去掉 `N.` 前缀后取「池名」，档期/角色按标签取（见上方三只正则）。
 				const rot = YYS_ROTATING_RE.exec(head.replace(/^\d+\.\s*/, ""));
 				if (!rot) continue;
+				// 档期：段内第一个 `(首期|第N期|本期)?召唤时间` 标签；同行有尾巴吃同行，否则吃下一行。
 				let win = null;
-				for (let i = 1; i < lines.length && !win; i++) {
+				for (let i = 1; i < lines.length; i++) {
 					const lab = YYS_SUMMON_TIME_RE.exec(lines[i]);
 					if (!lab) continue;
 					const rest = (lab[1] || "").trim();
 					win = yysWindowOf(rest ? rest : (lines[i + 1] || ""), tz, refYear, anchor);
+					if (win) break;
 				}
 				if (!win) continue;
+				// 角色：`※概率UP式神`（11-10 公告）/ `※自选概率UP式神范围`（12-01 公告）标签后的第一行正文。
+				// 后者的标签下面先是一行 `式神时间范围：2025年12月1日-2026年9月2日`（不是角色）⇒ 跳过它再取下一行；
+				// 最多往下 3 行（= 只跨过「式神时间范围」这一行），取不到就留空 —— 不拿别的段凑。
 				let roles = "";
 				for (let i = 1; i < lines.length; i++) {
 					const lab = YYS_UP_ROLES_RE.exec(lines[i]);
 					if (!lab) continue;
-					roles = ((lab[1] || "").trim() || (lines[i + 1] || "")).replace(/\s+/g, " ").trim();
+					const tail = (lab[1] || "").trim();
+					if (tail) { roles = tail.replace(/\s+/g, " ").trim(); break; }
+					for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
+						const cand = lines[j];
+						if (/^[※*·●▸➤〓【\[]/.test(cand) || /^式神时间范围/.test(cand)) continue;
+						roles = cand.replace(/\s+/g, " ").trim();
+						break;
+					}
 					break;
 				}
 				out.push({ banner: rot[1].trim(), roles, ...win });
@@ -19565,9 +20786,14 @@ GACHA_FETCHERS["tof"] = (url, signal, tz, now) => ns_tof_gacha(url, signal, tz, 
 				} catch (err2) {
 					throw curErr || err2;
 				}
-			} else if (!imasCoversAny(items.gacha, now) && !imasCoversAny(items.events, now)) {
-				// 当月页在、但两侧都没有覆盖 now 的条目 ⇒ 补抓上一月（跨月条目只在上一月页里
-				// 带完整起点）。上一月页取不到**不当整侧失败**：那只是优化没命中，本月页照用 → 无覆盖即 null。
+			} else if (!imasCoversAny(items.gacha, now) || !imasCoversAny(items.events, now)) {
+				// 当月页在、但**任一侧**没有覆盖 now 的条目 ⇒ 补抓上一月（跨月条目只在上一月页里
+				// 带完整起点）。⚠️ 2026-12-03 修正：原先要求「两侧都缺」才补抓，于是当月页只要有一口
+				// 生日池在期（millisita 12/3 = 野々原茜 Birthdayガシャ）、活动侧却因当月页还没登记任何
+				// cat-event 行而空着 —— 补抓被卡住，活动侧 nomatch（真网实测：11/30 15:00 ~ 12/7 20:59
+				// 的 `プラチナスタートレジャー～ダンス・ダンス・ダンス～` 只在上一月页里）。
+				// 上一月页取不到**不当整侧失败**：那只是优化没命中，本月页照用 → 无覆盖即 null。
+				// 代价：当月页某一侧整月都没有该类条目时，每轮会多 1 次请求（总预算仍 ≤2 次/款/轮）。
 				try {
 					items = imasMergeItems(items, await imasMonthItemsOf(brandKey, prev.y, prev.mo, tz));
 				} catch { /* 跨月补抓失败 ⇒ 只用当月页 */ }
@@ -24332,7 +25558,7 @@ EVENT_FETCHERS["promilia-global"] = {
 // 国服与日服同款游戏、不同服、**不同站**，所以放同一个厂商级文件（`30-game-*` 家族，不是 bwiki 系）。
 //   ① 国服 `id:"hl"`：**卡池侧不写来源**（`url: ""` + 不写 `source` ⇒ 设置页/面板显示「未配置」）；
 //      活动侧 = B 站官方维护公告（biligame CMS）。标签逐字「官网公告」。
-//   ② 日服 `id:"hl-jp"`：卡池与活动**同用**一条官方新闻列表（`/api/news/list`）。标签逐字「官网公告（日服）」。
+//   ② 日服 `id:"hl-jp"`：卡池与活动**同用**一条官方新闻列表（`/api/news/list`）。来源标签「官网公告」（2026-12-03 去掉「（日服）」后缀：同游戏不同服、来源名不靠后缀区分）。
 //
 // ── ① 国服为什么没有卡池源（已实测，别再来回找）────────────────────────────────────
 //   · bwiki 的「限时建造存档区」最后编辑停在 2026-05-01（最新一期 2026.04.17~2026.05.01）；
@@ -24432,7 +25658,7 @@ const ns_hl_CN_ANCHOR = "活动时间";
 const ns_hl_jp_TZ = "Asia/Tokyo";
 const ns_hl_jp_LIST_URL = "https://www.azurlane.jp/api/news/list?index=1&size=10";
 const ns_hl_jp_ICON = "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b0/e5/d1/b0e5d122-0fb4-c7cd-5512-5a798d5c2c78/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg";
-const ns_hl_jp_SOURCE_LABEL = "官网公告（日服）";
+const ns_hl_jp_SOURCE_LABEL = "官网公告";
 // 池的段标题 / 活动的段标题（见文件头 ③；非贪婪取「…」里的名字；活动要求同一行有「開催」）
 const ns_hl_jp_POOL_TITLE_RE = /「期間限定建造」|期間限定建造(?:の復刻)?(?:開催|を追加)/;
 const ns_hl_jp_EVENT_TITLE_RE = /(?:期間限定)?(?:コラボ|ストーリー|海域)?イベント「([^」]{1,60})」/;
@@ -24856,7 +26082,7 @@ EVENT_FETCHERS["hl"] = Object.assign(EVENT_FETCHERS["hl"] || {}, {
 	default: (url, signal, tz, now) => ns_hl_cn_events(url, signal, tz, now)
 });
 
-// 日服：卡池与活动同用一条官方新闻列表（`/api/news/list`）；两侧标签逐字「官网公告（日服）」。
+// 日服：卡池与活动同用一条官方新闻列表（`/api/news/list`）；两侧标签「官网公告」。
 registerSource({
 	id: "hl-jp",
 	defaultHidden: false,
@@ -27253,7 +28479,8 @@ async function ns_bwiki_eventsBjhl(url, signal, tz = BJHL_TZ, now) {
 		// 档期两键**各取一份**（文件头「两份文本」）：`eventDates` ← `display`、`eventDatesRaw` ← `raw`。
 		function wqmtEventPayloadOf(items, tz, now) {
 			const active = sortEventItems((Array.isArray(items) ? items : []).filter((it) => coversNow(it, now)));
-			if (active.length === 0) return null;
+			const calendar = coreEnv.calendar ? calendarItemsOf(items, "wqmt", "event", tz, now) : null;
+			if (active.length === 0) return calendar && calendar.length ? { events: calendar } : null;
 			const primary = pickEventPrimary(active) || active[0];
 			const hoverItems = active.map((x) => ({ title: x.name, startTs: x.startTs, endTs: x.endTs, raw: x.raw }));
 			const hover = hoverTextFromItems(hoverItems, "event", tz);
@@ -27265,6 +28492,7 @@ async function ns_bwiki_eventsBjhl(url, signal, tz = BJHL_TZ, now) {
 			};
 			out.events = dataArrayProducedEventsOf(out, hoverItems, { id: "wqmt", tz }, now);
 			out.eventHoverItems = hoverItems;
+			if (calendar) out.events = calendar;
 			return out;
 		}
 		//#endregion
@@ -27398,10 +28626,11 @@ async function ns_bwiki_eventsBjhl(url, signal, tz = BJHL_TZ, now) {
 			source: "Bwiki",
 			eventUrl: WQMT_NEWS_URL,
 			eventSource: "官方公告",
+			eventAltSources: [{label: "TapTap", url: "https://www.taptap.cn/app/198294/topic?type=official", fetcher: "wqmt-taptap"}],
 		});
 
 		GACHA_FETCHERS["wqmt"] = (url, signal, tz) => ns_wqmt_gachaWqmt(url, signal, tz);
-		EVENT_FETCHERS["wqmt"] = Object.assign(EVENT_FETCHERS["wqmt"] || {}, { default: (url, signal, tz) => ns_wqmt_eventsNews(url, signal, tz) });
+		EVENT_FETCHERS["wqmt"] = Object.assign(EVENT_FETCHERS["wqmt"] || {}, { default: (url, signal, tz) => ns_wqmt_eventsNews(url, signal, tz), "wqmt-taptap": (url, signal, tz) => fetchAnnouncementCalendar(url, signal, tz, "wqmt", 198294) });
 
 // src/client/30-game-baio.js —— 百奥家庭互动：夜幕之下（pengpeng，国服）
 //
@@ -27984,6 +29213,7 @@ async function ns_bwiki_eventsBjhl(url, signal, tz = BJHL_TZ, now) {
 		}
 
 		async function fetchPengpengTaptapEvents(url, signal, tz = PENGPENG_TZ) {
+			if (coreEnv.calendar) return fetchAnnouncementCalendar(url || PENGPENG_TAPTAP_PAGE_URL, signal, tz, "pengpeng", 746164);
 			const at = nowMs();
 			const base = String(url == null ? "" : url).trim() || PENGPENG_TAPTAP_PAGE_URL;
 			const rows = [];
@@ -28579,6 +29809,45 @@ EVENT_FETCHERS["cytq"] = Object.assign(EVENT_FETCHERS["cytq"] || {}, {
 // 源：第三方 bannerhistory.app 卡池史（Next.js RSC flight 负载；绝对毫秒起止）；只接卡池侧。
 // 复用关系：公共层 fetchText / 悬停与数组生成器；符号名 `ns_browndust2_*` 一个都没改。
 // 请求预算：整页解析结果按 URL 缓存 24h（首轮 1 次 / 稳态 0 次）。
+//
+// ── 2026-12-03 换源：默认源改成**官方公告 API**，bannerhistory 降为手动备选 ─────────────
+// 为什么换：bannerhistory.app 2026-11-15 接入时 Node 直连 200；2026-12-03 复测 **Cloudflare 按 TLS
+//   指纹拦 Node**（`fetch` 带真实 UA + 全头仍 403 + `cf-mitigated: challenge`；curl 带浏览器 UA 200）
+//   ⇒ 线上 403，必须换。备选行情（实测，2026-12-03）：
+//     · browndust2.fandom.com / browndust2.wiki.gg / www.prydwen.gg —— 同样 Cloudflare 挑战页 403，淘汰；
+//     · kamigame.jp 可 200，但只有「每池一页、開催期間到日」的攻略页，没有可解析的当前池总表；
+//     · dotgg.gg 可 200（官方公告镜像站），正文与官方公告同源，不如直接用官方；
+//     · browndust2-db.souseha.com（BD2DB）可 200，但 `/en/history` 是纯前端 SPA（`<div id="app">` 空壳），
+//       只有给 Googlebot/Bingbot UA 才回预渲染快照，且该快照是 CDN 缓存的旧版本（实测停在 11-21）⇒ 淘汰；
+//     · **官方公告 API `webapi.browndust2.com/api`（AWS CloudFront）Node 直连 200 / JSON**，免费、无 key、
+//       robots `Allow: /` ⇒ 选它。它不是 WAF 后门：2026-11-15 那次是 403 CloudFront，现在服务端已放行。
+// 新源结构（实测 2026-12-03 20:2x +08）：
+//   `GET https://webapi.browndust2.com/api/notices?locale=en-us&page=0&limit=10&category=inspection`
+//     → `{ items: [{ id, subject, category, publishedAt, contentPreview }], totalCount, … }`（按发布倒序）
+//   维护/更新公告 = subject 以 `Routine Maintenance and Update` 结尾（"… Complete" 那条是维护结束通报，排除）。
+//   `GET https://webapi.browndust2.com/api/notices/<id>?locale=en-us`
+//     → 扁平对象 `{ id, subject, category, publishedAt, content, contentHtml }`（**不是** `{ item: … }`）。
+//   `contentHtml` 里有两块数据：
+//     ① `■ Maintenance Schedule: December 2, 9:50 PM (UTC) - December 3, 3:25 AM (UTC)` ⇒ 维护窗口；
+//     ② 一张 `<table>` 标题 `Costume Pickup Schedule`：每行 `[档期, 名称, 商店说明]`，例
+//        `After the November 18 maintenance - before the December 16 maintenance` /
+//        `After the December 2 maintenance - December 9, 11:59 PM (UTC)` /
+//        `December 10, 12:00 AM (UTC) - before the December 16 maintenance`，名称带 `[NEW]`/`[RERUN]`/
+//        `[LIMITED]` 前缀（如 `[LIMITED][RERUN] Bittersweet Bunny Darian`）。
+//   **这张表是完整当期表**（含上一批仍在期的复刻池），所以只要最新一版公告 + 上一版公告的维护时刻。
+// 解析口径：
+//   · 起 = 该池写的那次维护**结束**时刻（公告 ① 的第二个 UTC 时刻，直接是绝对时刻，无时区歧义）；
+//     上上批以前开的池（表里仍可能列着）不在最近两版公告里 ⇒ 拿不到开池时刻，**丢弃**（多为已结束）。
+//   · 止 = `before the <Month D> maintenance` ⇒ 该 UTC 日 23:59（= 次日 08:59 KST）。
+//     这条是**推算**：官方只给「维护前」，不给下一次维护时刻；08:59 KST 是仓库旧口径，
+//     且与 bannerhistory 的结束档期逐日交叉验证一致（例：`before the December 16 maintenance`
+//     ↔ 该站 `2026-12-17 08:59 KST`）。绝对时刻的档期（`December 9, 11:59 PM (UTC)`）直接采用。
+//   · 名称只按公告原文给（`[NEW]/[RERUN]/[LIMITED]` 前缀剥掉）；公告不区分「服装名 / 角色名」
+//     ⇒ `roles` 留空，外显与悬停就只显示公告写的池名（不猜拆名）。
+// 请求预算：一轮 = 1 次列表 + 2 次详情 = **3 次**（公告改版 2 周一次）；解析结果缓存 6h（稳态 0 次）。
+// 失败语义：列表/详情非 2xx ⇒ fetchText 抛；JSON 坏 / 没有 `items` / 没有维护公告 ⇒
+//   `browndust2-official-list-changed:*`；公告里没有维护时刻表 / 没有档期表 ⇒
+//   `browndust2-official-patch-changed:*`；解出窗口但都不覆盖 now ⇒ null（不硬凑过期档期）。
 
 //
 // ── 落点 ────────────────────────────────────────────────────────────────────────
@@ -28836,19 +30105,271 @@ async function ns_bd2_gacha(url, signal, tz = ns_bd2_TZ, now = nowMs()) {
 }
 //#endregion
 
-//#region ④ 条目登记（只接卡池侧）
+//#region ⑤ 官方公告源（2026-12-03 起的**默认源**）：维护公告的 `Costume Pickup Schedule` 表
+const ns_bd2o_TZ = ns_bd2_TZ;                       // 同一款游戏，渲染口径不变（Asia/Seoul）
+const ns_bd2o_API = "https://webapi.browndust2.com/api";
+const ns_bd2o_LIST_URL = ns_bd2o_API + "/notices?locale=en-us&page=0&limit=10&category=inspection";
+const ns_bd2o_REFERER = "https://www.browndust2.com/en-us/news/";
+// 来源标签：用户 2026-12-03 定「官方公告」（不按域名/语言起名）
+const ns_bd2o_SOURCE_LABEL = "官方公告（英文）";
+const ns_bd2o_ICON = "https://www.browndust2.com/img/seo/favicon.png";
+// 解析结果缓存 6h：公告 2 周一次，窗口边界只在维护日变（旧源 24h 在新版公告当天会白板到次日）
+const ns_bd2o_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const ns_bd2o_ROUND_TTL_MS = ns_bd2_ROUND_TTL_MS;
+// 维护/更新公告（排除 "… Complete" 的维护结束通报）
+const ns_bd2o_PATCH_SUBJECT_RE = /Routine Maintenance and Update\s*$/;
+// `■ Maintenance Schedule: December 2, 9:50 PM (UTC) - December 3, 3:25 AM (UTC)`
+const ns_bd2o_MAINT_RE = /Maintenance Schedule:\s*([A-Z][a-z]+)\s+(\d{1,2}),\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*\(UTC\)\s*-\s*([A-Z][a-z]+)\s+(\d{1,2}),\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*\(UTC\)/;
+const ns_bd2o_MONTHS = { January: 0, February: 1, March: 2, April: 3, May: 4, June: 5, July: 6, August: 7, September: 8, October: 9, November: 10, December: 11 };
+//#endregion
+
+//#region ⑥ 官方公告纯解析（HTML/JSON → 窗口条目）
+// 一段 HTML → 纯文本（`<br>` 与块级标签换行；实体解到够用为止；不引入 DOM）
+function ns_bd2o_plainOf(html) {
+	return String(html == null ? "" : html)
+		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<\/(div|p|li|tr|h[1-6]|td|th|span)>/gi, "\n")
+		.replace(/<[^>]*>/g, " ")
+		.replace(/&nbsp;/g, " ")
+		.replace(/&amp;/g, "&")
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&quot;/g, "\"")
+		.replace(/&#0?39;/g, "'")
+		.replace(/[ \t]+/g, " ")
+		.replace(/\n{2,}/g, "\n")
+		.trim();
+}
+// 单元格 → 文本（`<strong>[NEW]</strong>` 之类只留字面）
+function ns_bd2o_cellOf(cell) {
+	return String(cell == null ? "" : cell)
+		.replace(/<br\s*\/?>/gi, " ")
+		.replace(/<[^>]*>/g, " ")
+		.replace(/&nbsp;/g, " ")
+		.replace(/&amp;/g, "&")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+// 公告 JSON 文本 → 对象（列表与详情同一套，结构变了要抛）
+function ns_bd2o_jsonOf(text) {
+	const src = String(text == null ? "" : text);
+	if (src.trim() === "") throw new Error("browndust2-official-list-changed:empty");
+	let out;
+	try {
+		out = JSON.parse(src);
+	} catch {
+		throw new Error("browndust2-official-list-changed:bad-json");
+	}
+	if (!out || typeof out !== "object") throw new Error("browndust2-official-list-changed:bad-json");
+	return out;
+}
+// 公告列表文本 → 维护/更新公告（按源站顺序 = 发布倒序；只留最近两版要用的字段）
+function ns_bd2o_patchNoticesOf(text) {
+	const data = ns_bd2o_jsonOf(text);
+	const items = Array.isArray(data.items) ? data.items : null;
+	if (!items) throw new Error("browndust2-official-list-changed:no-items");
+	const out = [];
+	for (const it of items) {
+		if (!it || typeof it !== "object") continue;
+		if (!it.id || !it.publishedAt) continue;
+		if (!ns_bd2o_PATCH_SUBJECT_RE.test(String(it.subject == null ? "" : it.subject))) continue;
+		out.push({ id: String(it.id), subject: String(it.subject), publishedAt: String(it.publishedAt) });
+	}
+	if (out.length === 0) throw new Error("browndust2-official-list-changed:no-patch");
+	return out;
+}
+// 详情 JSON 文本 → `{ publishedAt, html }`（详情是扁平对象：`content` / `contentHtml` 在顶层）
+function ns_bd2o_patchDetailOf(text) {
+	const data = ns_bd2o_jsonOf(text);
+	if (!data.id || !data.publishedAt) throw new Error("browndust2-official-patch-changed:bad-detail");
+	const html = typeof data.contentHtml === "string" && data.contentHtml !== "" ? data.contentHtml : data.content;
+	if (typeof html !== "string" || html === "") throw new Error("browndust2-official-patch-changed:bad-detail");
+	return { id: String(data.id), publishedAt: String(data.publishedAt), html };
+}
+// 「December 2, 9:50 PM (UTC)」→ 绝对毫秒（公告里的时刻**已经是 UTC 墙钟**，无时区换算）
+function ns_bd2o_utcOf(monthName, day, hour, minute, ampm) {
+	const m = ns_bd2o_MONTHS[monthName];
+	if (m == null) return NaN;
+	let h = Number(hour) % 12;
+	if (/pm/i.test(String(ampm))) h += 12;
+	const ts = Date.UTC(2026, m, Number(day), h, Number(minute));
+	return ts;
+}
+// 公告正文 → 维护窗口：`{ key: "December 2", endTs }`；`endTs` = 维护结束 = 新池开池时刻
+function ns_bd2o_maintWindowOf(plain) {
+	const m = ns_bd2o_MAINT_RE.exec(String(plain == null ? "" : plain));
+	if (!m) throw new Error("browndust2-official-patch-changed:no-maintenance");
+	const endTs = ns_bd2o_utcOf(m[6], m[7], m[8], m[9], m[10]);
+	if (!Number.isFinite(endTs)) throw new Error("browndust2-official-patch-changed:no-maintenance");
+	return { key: `${m[1]} ${m[2]}`, startTs: ns_bd2o_utcOf(m[1], m[2], m[3], m[4], m[5]), endTs };
+}
+// 公告正文 → `Costume Pickup Schedule` 表的行 `[{ period, name }]`（标题行/装备表都不收）
+function ns_bd2o_scheduleRowsOf(html) {
+	const src = String(html == null ? "" : html);
+	const at = src.indexOf("Costume Pickup Schedule");
+	if (at < 0) throw new Error("browndust2-official-patch-changed:no-schedule");
+	const open = src.lastIndexOf("<table", at);
+	const close = src.indexOf("</table>", at);
+	if (open < 0 || close < 0 || close <= open) throw new Error("browndust2-official-patch-changed:no-schedule");
+	const table = src.slice(open, close + 8);
+	const rows = [];
+	const trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+	let tr;
+	while ((tr = trRe.exec(table))) {
+		const cells = [];
+		const tdRe = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi;
+		let td;
+		while ((td = tdRe.exec(tr[1]))) cells.push(ns_bd2o_cellOf(td[1]));
+		if (cells.length < 2) continue;                    // 标题行（colspan=3 的 th）
+		const period = cells[0], name = cells[1];
+		if (!period || !name) continue;
+		rows.push({ period, name });
+	}
+	if (rows.length === 0) throw new Error("browndust2-official-patch-changed:no-schedule");
+	return rows;
+}
+// 名称去标记：`[NEW]` / `[RERUN]` / `[LIMITED]`（可连写）只剥前缀，正文原样
+function ns_bd2o_nameOf(text) {
+	return String(text == null ? "" : text)
+		.replace(/\[(?:NEW|RERUN|LIMITED)\]\s*/gi, "")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+// 「Month D」→ 该 UTC 日 23:59（= 次日 08:59 KST，见文件头「推算」）；跨年按公告发布月修正
+function ns_bd2o_dayEndOf(monthName, day, baseYear, baseMonth) {
+	const m = ns_bd2o_MONTHS[monthName];
+	if (m == null) return NaN;
+	const year = m < baseMonth - 6 ? baseYear + 1 : (m > baseMonth + 6 ? baseYear - 1 : baseYear);
+	return Date.UTC(year, m, Number(day), 23, 59);
+}
+// 档期文本 → `{ startTs, endTs }`（三种写法都收；拿不到的端点给 NaN）
+function ns_bd2o_periodOf(text, maintMap, baseYear, baseMonth) {
+	const t = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+	const fromMaint = /After the ([A-Z][a-z]+) (\d{1,2}) maintenance/.exec(t);
+	const toMaint = /before the ([A-Z][a-z]+) (\d{1,2}) maintenance/.exec(t);
+	const abs = [];
+	const absRe = /([A-Z][a-z]+)\s+(\d{1,2}),\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*\(UTC\)/g;
+	let m;
+	while ((m = absRe.exec(t))) {
+		const year = ns_bd2o_MONTHS[m[1]] < baseMonth - 6 ? baseYear + 1 : (ns_bd2o_MONTHS[m[1]] > baseMonth + 6 ? baseYear - 1 : baseYear);
+		abs.push(Date.UTC(year, ns_bd2o_MONTHS[m[1]], Number(m[2]), (Number(m[3]) % 12) + (/pm/i.test(m[5]) ? 12 : 0), Number(m[4])));
+	}
+	let startTs = NaN, endTs = NaN;
+	if (fromMaint) {
+		const key = `${fromMaint[1]} ${fromMaint[2]}`;
+		startTs = maintMap[key] == null ? NaN : maintMap[key];
+	} else if (abs.length) {
+		startTs = abs[0];
+	}
+	if (toMaint) endTs = ns_bd2o_dayEndOf(toMaint[1], toMaint[2], baseYear, baseMonth);
+	else if (abs.length) endTs = abs[abs.length - 1];
+	return { startTs, endTs };
+}
+// 最近两版维护公告 → 窗口条目（含上一批仍在期的复刻池）
+// ⚠️ 档期表 `Costume Pickup Schedule` 是**最新一版公告**才必须有的（旧公告只用它的维护时刻去解
+//    「After the <旧维护日> maintenance」这类起点；旧公告本身没有这张表也正常）。
+function ns_bd2o_windowsOf(patches, tz = ns_bd2o_TZ) {
+	const list = Array.isArray(patches) ? patches : [];
+	if (list.length === 0) throw new Error("browndust2-official-patch-changed:no-patch");
+	const parsed = list.map((p, i) => {
+		const html = String(p && p.html == null ? "" : p.html);
+		const plain = ns_bd2o_plainOf(html);
+		let rows;
+		if (i === 0) rows = ns_bd2o_scheduleRowsOf(html);   // 最新公告：没有档期表 ⇒ 结构变，抛
+		else { try { rows = ns_bd2o_scheduleRowsOf(html); } catch { rows = []; } }
+		return { maint: ns_bd2o_maintWindowOf(plain), rows };
+	});
+	const maintMap = {};
+	for (const p of parsed) if (Number.isFinite(p.maint.endTs)) maintMap[p.maint.key] = p.maint.endTs;
+	const out = [], seen = new Set();
+	for (const p of parsed) {
+		// 跨年修正的基准月 = 这次维护开始的 UTC 月（档期日期都在它附近）
+		const base = new Date(p.maint.startTs);
+		const baseYear = base.getUTCFullYear(), baseMonth = base.getUTCMonth();
+		for (const row of p.rows) {
+			const banner = ns_bd2o_nameOf(row.name);
+			if (!banner) continue;
+			const w = ns_bd2o_periodOf(row.period, maintMap, baseYear, baseMonth);
+			if (!Number.isFinite(w.startTs) || !Number.isFinite(w.endTs) || !(w.endTs > w.startTs)) continue;
+			const key = `${banner}|${w.startTs}|${w.endTs}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			out.push({
+				banner,
+				roles: "",
+				startTs: w.startTs,
+				endTs: w.endTs,
+				// 源站原文：档期整句（公告只给这一句，不给「池名 + 起止」的行文本）
+				raw: row.period,
+				display: fmtWindow(w.startTs, w.endTs, tz)
+			});
+		}
+	}
+	if (out.length === 0) throw new Error("browndust2-official-patch-changed:no-window");
+	return out;
+}
+//#endregion
+
+//#region ⑦ 官方公告抓取器（契约同上：async (url, signal, tz, now = nowMs()) → 数据对象 | null）
+let ns_bd2o_dataCache = null;                  // { url, at, windows }（6h 快照）
+let ns_bd2o_roundCache = { round: -1, promise: null };
+function ns_bd2o_resetCache() { ns_bd2o_dataCache = null; ns_bd2o_roundCache = { round: -1, promise: null }; }
+function ns_bd2o_detailUrlOf(id) { return `${ns_bd2o_API}/notices/${String(id)}?locale=en-us`; }
+// 一轮 = 列表 1 次 + 最近两版公告详情各 1 次（= 3 次）；结果缓存 6h
+async function ns_bd2o_windowsDataOf(url, signal, tz, now) {
+	const key = String(url == null ? "" : url).trim() || ns_bd2o_LIST_URL;
+	const at = ns_bwiki_nowOf(now);
+	const hit = ns_bd2o_dataCache;
+	if (hit && hit.url === key && at - hit.at < ns_bd2o_CACHE_TTL_MS) return hit;
+	const round = fetchRoundSeqOf();
+	const rc = ns_bd2o_roundCache;
+	if (fetchRoundActive() && rc.round === round && rc.promise && at - rc.at < ns_bd2o_ROUND_TTL_MS) return rc.promise;
+	const promise = (async () => {
+		const listText = await fetchText(ns_bd2o_LIST_URL, { mode: "proxy", referer: ns_bd2o_REFERER, signal });
+		const notices = ns_bd2o_patchNoticesOf(listText).slice(0, 2);
+		const patches = [];
+		for (const n of notices) {
+			const detailText = await fetchText(ns_bd2o_detailUrlOf(n.id), { mode: "proxy", referer: ns_bd2o_REFERER, signal });
+			patches.push(ns_bd2o_patchDetailOf(detailText));
+		}
+		const windows = ns_bd2o_windowsOf(patches, tz);
+		const value = { url: key, at, windows };
+		ns_bd2o_dataCache = value;
+		return value;
+	})();
+	ns_bd2o_roundCache = { round, at, promise };
+	promise.catch(() => {
+		if (ns_bd2o_roundCache.promise === promise) ns_bd2o_roundCache = { round: -1, promise: null };
+	});
+	return promise;
+}
+// 卡池侧：窗口条目 → 共用卡池载荷（没有覆盖 now 的 ⇒ null，不硬凑过期档期）
+async function ns_bd2o_gacha(url, signal, tz = ns_bd2o_TZ, now = nowMs()) {
+	const at = ns_bwiki_nowOf(now);
+	const data = await ns_bd2o_windowsDataOf(url, signal, tz, at);
+	const items = ns_bd2_itemsOf(data.windows);
+	if (items.length === 0) return null;
+	return ns_bwiki_wikitext_gachaPayload(items, tz, at, {});
+}
+//#endregion
+
+//#region ⑧ 条目登记（只接卡池侧）
+// 默认源 = 官方公告 API（2026-12-03 换源）；bannerhistory 降为**手动备选**，标签不变（仍要能证明它认得旧源）。
 // 该站只有卡池史（没有活动档期）⇒ 不注册活动侧：设置页显示「未配置」，不请求、不抛错。
 registerSource({
 	id: "browndust2",
 	// 活动侧未配置（`eventUrl` 为空）⇒ 出厂隐藏（用户 2026-11-19 口径）。
 	defaultHidden: true,
-	tz: ns_bd2_TZ,
+	tz: ns_bd2o_TZ,
 	name: "棕色尘埃2·国际服",
-	icon: ns_bd2_ICON,
-	url: ns_bd2_URL,
-	source: ns_bd2_SOURCE_LABEL
+	icon: ns_bd2o_ICON,
+	url: ns_bd2o_LIST_URL,
+	source: ns_bd2o_SOURCE_LABEL,
+	altSources: [{ label: ns_bd2_SOURCE_LABEL, url: ns_bd2_URL, fetcher: "bd2-bannerhistory" }]
 });
-GACHA_FETCHERS["browndust2"] = (url, signal, tz, now) => ns_bd2_gacha(url, signal, tz, now);
+GACHA_FETCHERS["browndust2"] = (url, signal, tz, now) => ns_bd2o_gacha(url, signal, tz, now);
+// 备选源：旧 bannerhistory.app 解析器原样保留（它仍要能被切到并解析）
+GACHA_FETCHERS["bd2-bannerhistory"] = (url, signal, tz, now) => ns_bd2_gacha(url, signal, tz, now);
 //#endregion
 
 // src/client/30-game-gongguo.js —— 上海弓谷：雷索纳斯（reso，国服）
@@ -30442,7 +31963,7 @@ async function ns_gf2_eventsGf2(url, signal, tz = ns_gf2_GF2_TZ, now = nowMs()) 
 		// `tz`（可选）= 源站墙钟时区（国服 +08）：墙钟 → 绝对时刻按它换算。
 		// ⚠️ 旧实现用 `new Date(year, mo-1, …)`（本机时区）：本地 +08 机器上恰好对，
 		//    `TZ=UTC` 机器上所有窗口整体偏 8 小时 —— 于是后面按源站 tz 渲染的文本也跟着错。
-		function r99ParseWindow(text, year, tz) {
+		function r99ParseWindow(text, year, tz, anchorMonth) {
 			const m = String(text).match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})\s*[-\u2014~]\s*(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);
 			if (!m) return null;
 			const sm = Number(m[1]), sd = Number(m[2]), sh = Number(m[3]), smi = Number(m[4]);
@@ -30450,6 +31971,7 @@ async function ns_gf2_eventsGf2(url, signal, tz = ns_gf2_GF2_TZ, now = nowMs()) 
 			const mk = (yy, mo, d, h, mi) => (typeof sourceInstant === "function"
 				? sourceInstant(yy, mo, d, h, mi, tz)
 				: new Date(yy, mo - 1, d, h, mi).getTime());
+			if (anchorMonth && sm < anchorMonth - 6) year++;
 			const startTs = mk(year, sm, sd, sh, smi);
 			const endYear = endsNextYear(sm, sd, em, ed) ? year + 1 : year;   // 跨年（如 12/28 - 1/5）
 			return { startTs, endTs: mk(endYear, em, ed, eh, emi) };
@@ -30512,6 +32034,7 @@ async function ns_gf2_eventsGf2(url, signal, tz = ns_gf2_GF2_TZ, now = nowMs()) 
 				? sourceWallParts(Number(item.beginTime) || now, tz).y
 				: new Date(Number(item.beginTime) || now).getFullYear());
 			// 段：`「名称」类型` 开一段，其后各行归该段（直至下一个段标题）
+			const anchorMonth = sourceWallParts(Number(item.beginTime) || now, tz).mo;
 			const sections = [];
 			let cur = null;
 			for (const line of lines) {
@@ -30534,7 +32057,7 @@ async function ns_gf2_eventsGf2(url, signal, tz = ns_gf2_GF2_TZ, now = nowMs()) 
 				if (/\u5f81\u96c6/.test(sec.kind)) {
 					// 征集段：只认【征集时间】（活动段才有【活动时间】）
 					const line = sec.lines.find((l) => /^\u3010\u5f81\u96c6\u65f6\u95f4\u3011/.test(l));
-					const w = line ? r99ParseWindow(line, year, tz) : null;
+					const w = line ? r99ParseWindow(line, year, tz, anchorMonth) : null;
 					if (!w) continue;   // 该段没有可解析的征集时间 → 跳过（整篇都没有则由上层按结构异常处理）
 					pools.push({
 						name: `\u300c${sec.name}\u300d${sec.kind}`, kind: sec.kind, roles,
@@ -30549,19 +32072,22 @@ async function ns_gf2_eventsGf2(url, signal, tz = ns_gf2_GF2_TZ, now = nowMs()) 
 				const wins = [];
 				for (const l of sec.lines) {
 					if (!/^\u3010[^\u3011]{1,12}\u3011/.test(l)) continue;
-					const w = r99ParseWindow(l, year, tz);
-					if (w) wins.push(w);
+					const w = r99ParseWindow(l, year, tz, anchorMonth);
+					if (w) wins.push({ ...w, claim: /兑换|领取/.test(l.split("】")[0]), raw: l.replace(/^【[^】]+】\s*/, "") });
 				}
 				if (wins.length === 0) continue;
-				const startTs = Math.min.apply(null, wins.map((w) => w.startTs));
-				const endTs = Math.max.apply(null, wins.map((w) => w.endTs));
+				const play = coreEnv.calendar && wins.some((w) => !w.claim) ? wins.filter((w) => !w.claim) : wins;
+				const startTs = Math.min.apply(null, play.map((w) => w.startTs));
+				const endTs = Math.max.apply(null, play.map((w) => w.endTs));
+				const claims = coreEnv.calendar ? wins.filter((w) => w.claim) : [];
+				const phase = claims.length ? { kind: "claim", startTs: Math.min(...claims.map(w => w.startTs)), endTs: Math.max(...claims.map(w => w.endTs)), show: sec.name + " 兑换截止", raw: claims.map(w => w.raw).join("；") } : null;
 				// 同一活动在一篇里可能出现多次（同名同窗口，如两处「衣着风尚」）→ 去重
 				const key = `${sec.name}|${startTs}|${endTs}`;
 				if (seenEvent.has(key)) continue;
 				seenEvent.add(key);
 				// `raw` 是**跨多个时间块合并出来的跨度**，源站没有这一串原文 ⇒ 由绝对时刻渲染成
 				// **源站墙钟**（必须传 tz：旧实现按本机时区，UTC 机器上 `eventDatesRaw` 整体偏 8 小时）。
-				events.push({ name: sec.name, category: sec.kind, startTs, endTs, raw: fmtWindow(startTs, endTs, tz) });
+				events.push({ name: sec.name, category: sec.kind, startTs, endTs, raw: coreEnv.calendar ? play.map(w => w.raw).join("；") : fmtWindow(startTs, endTs, tz), ...(phase ? { phase } : {}) });
 			}
 			// 轮换征集在一览里**只有日期行**（「N月N日更新：角色」，不带起止时间）→ 这里只当"角色字典"。
 			// 时间不再用"+14 天"推算：每期轮换都有自己的独立公告（见 r99SoloPools），接口给的就是真实起止。
@@ -30668,6 +32194,11 @@ async function ns_gf2_eventsGf2(url, signal, tz = ns_gf2_GF2_TZ, now = nowMs()) 
 				if (Object.keys(facts).length) data.itemFacts = facts;
 				data.events = dataArrayProducedEventsOf(data, eventItems, { tz }, now);
 				data.eventHoverItems = eventItems;
+			}
+			if (coreEnv.calendar) {
+				data.gacha = calendarItemsOf(pools, "r1999", "gacha", tz, now);
+				data.events = calendarItemsOf(events, "r1999", "event", tz, now);
+				if (data.gacha.length || data.events.length) return data;
 			}
 			return (data.banner || data.event) ? data : null;
 		}
@@ -32137,7 +33668,8 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 		// data 一律原样带回（未命中时也可能附带可供同 URL 复用的其它字段）。
 		// `tz`（可选）= 源站墙钟时区，透传给抓取器/解析器（不传 = 本机时区，向后兼容）。
 		async function resolveSide(side, { fetcher, url, allowGeneric, signal, tz }) {
-			const emptyOf = (d) => (side === "gacha" ? !d || !d.banner : !d || !d.event);
+			const emptyOf = (d) => !d || (!(side === "gacha" ? d.banner : d.event)
+				&& !(coreEnv.calendar && Array.isArray(d[side === "gacha" ? "gacha" : "events"]) && d[side === "gacha" ? "gacha" : "events"].length));
 			const parseGeneric = () => (side === "gacha"
 				? tryParseGenericGacha(url, signal, tz)
 				: tryParseGenericEvent(url, signal, tz));
@@ -32219,7 +33751,7 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 					// 2026-10-01 实测（11 内置条目逐条）：复用支命中 5 次
 					//   （wuwa / nte / r1999 / ba-cn / ba-global —— 它们的卡池载荷本身就含活动字段），
 					// 其余 6 条目（zzz / genshin / hsr / arknights / ba-jp / endfield）走独立抓取。
-					const reuseSameRequest = eventUrl === gachaUrl && !!(g.data && g.data.event);
+					const reuseSameRequest = eventUrl === gachaUrl && !!(g.data && (g.data.event || (coreEnv.calendar && g.data.events && g.data.events.length)));
 					if (reuseSameRequest) {
 						// 同 URL：活动字段就在卡池载荷里，不重复抓
 						// ⚠️ P3（2026-11-07）：解析器直出的 `events` / 条目事实也要跟着走 —— 只是"省一次请求"，
@@ -32333,7 +33865,7 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 			const eventNone = !!(r && r.eventNone);
 			const rec = { ...((r && r.data) || {}), gachaFail, eventFail };
 			if (prevRec) {
-				if (!gachaNone && !rec.banner && prevRec.banner) {
+				if (!gachaNone && !rec.banner && prevRec.banner && !(coreEnv.calendar && !gachaFail && rec.gacha && rec.gacha.length)) {
 					rec.banner = prevRec.banner;
 					rec.roles = prevRec.roles || "";
 					if (!rec.bannerDates) rec.bannerDates = prevRec.bannerDates || "";
@@ -32347,7 +33879,7 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 					if (!Array.isArray(rec.gacha) && dataArrayInheritableOf(prevRec.gacha)) rec.gacha = dataArrayGachaListOf(prevRec.gacha);
 					rec.gachaStale = true;
 				}
-				if (!eventNone && !rec.event && prevRec.event) {
+				if (!eventNone && !rec.event && prevRec.event && !(coreEnv.calendar && !eventFail && rec.events && rec.events.length)) {
 					rec.event = prevRec.event;
 					if (!rec.eventDates) rec.eventDates = prevRec.eventDates || "";
 					if (!rec.eventDatesRaw) rec.eventDatesRaw = prevRec.eventDatesRaw || prevRec.eventDates || "";
@@ -32759,6 +34291,7 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 				if (tags.length) out.tags = tags;
 			}
 			if (raw.preview === true) out.preview = true;
+			if (typeof raw.url === "string" && /^https:\/\//.test(raw.url)) out.url = raw.url;
 			return out;
 		}
 		function dataArrayGachaItemOf(raw) {
@@ -32799,6 +34332,7 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 					endTs: dataArrayTsOf(ph.endTs),
 					show: dataArrayTextOf(ph.show)
 				};
+				if (typeof ph.raw === "string" && ph.raw) out.phase.raw = ph.raw;
 			}
 			return out;
 		}
@@ -32822,6 +34356,31 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 			const src = Object.assign({}, raw);
 			if (src.preview !== true && dataArrayIsPreview(dataArrayTextOf(src.title))) src.preview = true;
 			return kind === "event" ? dataArrayEventItemOf(src) : dataArrayGachaItemOf(src);
+		}
+		// 日历宿主显式开启 calendar 后，事实数组保留已公告的未来期与独立兑换阶段。
+		// 现有 banner/event 仍只代表当期；不从显示字符串反推日期，不合并同名不同期。
+		function calendarItemsOf(rows, id, kind, tz, now) {
+			const seen = new Map();
+			const items = [];
+			for (const r of rows || []) {
+				if (!Number.isFinite(r.endTs)) continue;
+				const end = r.phase && Number.isFinite(r.phase.endTs) ? Math.max(r.endTs, r.phase.endTs) : r.endTs;
+				if (!Number.isFinite(end) || end < now || (r.startTs != null && (!Number.isFinite(r.startTs) || r.startTs > now + 120 * 86400000))) continue;
+				if (r.startTs != null && r.endTs <= r.startTs) continue;
+				const title = String(r.title || r.name || "").trim();
+				const key = title + "|" + r.startTs + "|" + r.endTs;
+				if (!title) continue;
+				if (seen.has(key)) {
+					const previous = items[seen.get(key)];
+					if (kind === "event" && !previous.phase && r.phase) previous.phase = dataArrayEventItemOf(r).phase;
+					continue;
+				}
+				seen.set(key, items.length);
+				items.push(dataArrayProducedItemOf({ ...r, title, show: r.show || title,
+					roles: Array.isArray(r.roles) ? r.roles : dataArrayRolesOf(r.roles), tz,
+					startTs: r.startTs == null ? null : r.startTs, source: "announcement" }, kind));
+			}
+			return dataArrayProducedListOf(items, id + ":" + kind);
 		}
 		// 排序 + 发 key（下标 = 自然顺序里的位置）。解析器直出的数组一律走这里，
 		// 免得"排序/发 key"在两处各写一份。
@@ -33173,6 +34732,7 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 			};
 			const ENGINE_ENV = {
 				transport: engineEnv.transport,
+				calendar: engineEnv.calendar === true,
 				now: engineEnv.now || (() => Date.now()),
 				// 补全默认实现：宿主只注入 setTimeout 时，clearTimeout 也必须是配套的那一个
 				timer: { ...DEFAULT_TIMER, ...(engineEnv.timer || {}) }
@@ -33218,7 +34778,7 @@ async function ns_biligame_announce_eventsDdlezjTopic(url, signal, tz = ns_bilig
 				const allEntries = getAllEntries(s);
 				const entries = getVisibleEntries(s);
 				const resultByIndex = new Map(entries.map((e, i) => [e.id, i]));
-				const result = await refreshAll(entries, s);
+				const result = await refreshAll(entries, s, engineEnv.refreshBudgets);
 				const prev = await getCached();
 				const games = {};
 				allEntries.forEach((e) => {

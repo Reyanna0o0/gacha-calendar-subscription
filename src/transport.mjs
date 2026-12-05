@@ -14,9 +14,11 @@ function publicIPv4(ip) {
   return ![0,10,127,169].includes(a) && !(a===172 && b>=16 && b<=31) && !(a===192 && b===168) && !(a===100 && b>=64 && b<=127) && a<224;
 }
 export async function fetchSource(input, options = {}, redirects = 0) {
+  if(options.signal?.aborted)throw options.signal.reason || new Error('来源请求已取消');
   const url = allowedSourceURL(input);
   const records = await lookup(url.hostname, { all: true, family: 4 });
   const address = records.find(x => publicIPv4(x.address));
+  if(options.signal?.aborted)throw options.signal.reason || new Error('来源请求已取消');
   if (!address || records.some(x => !publicIPv4(x.address))) throw new Error('来源域名解析到非公网地址');
   const headers = { 'User-Agent': 'GachaCalendarSubscription/0.0.0', ...options.headers };
   if (options.referer) headers.Referer = options.referer;
@@ -37,7 +39,10 @@ export async function fetchSource(input, options = {}, redirects = 0) {
       response.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: response.statusCode, headers: { 'content-type': response.headers['content-type'] || 'text/plain' } })));
     });
     const timeout = setTimeout(() => request.destroy(new Error('来源请求超时')), 15000);
-    request.on('close', () => clearTimeout(timeout)); request.on('error', reject);
+    const abort=()=>request.destroy(options.signal.reason || new Error('来源请求已取消'));
+    options.signal?.addEventListener('abort',abort,{once:true});
+    request.on('close', () => {clearTimeout(timeout);options.signal?.removeEventListener('abort',abort);}); request.on('error', reject);
+    if(options.signal?.aborted)abort();
     request.end(body);
   });
 }

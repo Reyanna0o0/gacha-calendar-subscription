@@ -147,8 +147,8 @@ export function mountSubscriptionSettings(host,options={}) {
       for(const item of items){const enabled=kinds.includes(item.side),check=input('checkbox',game.name+' 订阅 '+item.title);check.checked=enabled&&isIncluded(choice,item);check.dataset.disabled=String(!enabled);check.disabled=busy||!enabled;
         check.addEventListener('change',()=>{setIncluded(choice,item,check.checked);markDirty();updateCount();});
         const effectiveMode=choice.mode==='inherit'?mode.value:choice.mode;
-        const times=effectiveMode==='end'?'结束于 '+date(item.endTs):date(item.startTs)+' — '+date(item.endTs);
-        const meta=[item.side==='gacha'?'卡池':'活动',times,item.endTs<Date.now()?'已结束':item.startTs>Date.now()?'未开始':'进行中',!enabled?'该类型已关闭':'',item.stale?'沿用上次数据':''].filter(Boolean).join(' · ');
+        const times=effectiveMode==='end'?'结束于 '+date(item.endTs):Number.isFinite(item.startTs)?date(item.startTs)+' — '+date(item.endTs):'开始时刻待定 · 结束于 '+date(item.endTs);
+        const meta=[item.side==='gacha'?'卡池':'活动',times,item.endTs<Date.now()?'已结束':!Number.isFinite(item.startTs)?'仅提供结束提醒':item.startTs>Date.now()?'未开始':'进行中',!enabled?'该类型已关闭':'',item.stale?'沿用上次数据':''].filter(Boolean).join(' · ');
         list.append(append(node('label',undefined,{class:'item'+(!enabled?' off':'')}),check,append(node('span',undefined,{class:'item-body'}),node('span',item.title,{class:'item-title'}),node('span',meta,{class:'item-meta'}))));
       }if(!items.length)list.append(node('div','当前范围没有日程。可以切换“全部”查看近期已结束的活动。',{class:'empty'}));
     }draw();

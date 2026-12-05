@@ -67,7 +67,7 @@ export default {async fetch(request,env) {
         if(request.method==='PUT') {
           const value=await readJSON(request,1500000);
           if(!Array.isArray(value.items) || value.items.length>500 || typeof value.health!=='string' || value.health.length>500 || !Number.isFinite(value.checkedAt) || value.checkedAt>now+60000)throw fail('来源数据无效');
-          for(const item of value.items)if(typeof item.uid!=='string' || !Number.isFinite(item.startTs) || !Number.isFinite(item.endTs) || !Number.isInteger(item.sequence) || !Number.isFinite(item.modifiedAt) || !['gacha','event'].includes(item.side) || typeof item.title!=='string' || typeof item.gameName!=='string')throw fail('日程数据无效');
+          for(const item of value.items)if(typeof item.uid!=='string' || (item.startTs!==null && !Number.isFinite(item.startTs)) || !Number.isFinite(item.endTs) || !Number.isInteger(item.sequence) || !Number.isFinite(item.modifiedAt) || !['gacha','event'].includes(item.side) || typeof item.title!=='string' || typeof item.gameName!=='string')throw fail('日程数据无效');
           const result=await env.DB.prepare('INSERT INTO profiles(key,payload,checked_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, checked_at=excluded.checked_at WHERE excluded.checked_at>=profiles.checked_at').bind(key,JSON.stringify(value),value.checkedAt).run();
           return send(200,{saved:result.meta.changes>0});
         }
