@@ -94,3 +94,19 @@ test('two real OCR engines agree on future and claim dates, but a shared-looking
   const repeatedModel=structuredClone(night.observation);repeatedModel.passes[1].engine='rapidocr';
   assert.equal(validateImageText(repeatedModel,night).verified,false,'two passes of one model are not independent evidence');
 });
+
+test('cloud Vision split date and clock boxes retain claim and story phases without joining separate columns',async()=>{
+  const cloud=JSON.parse(await fs.readFile(new URL('./fixtures/wqmt-cloud-ocr-evidence.json',import.meta.url)));
+  const result=validateImageText(cloud.observation,cloud);
+  assert.match(result.text,/兑换时间：12月09日开服后至01月09日04:59/);
+  assert.match(result.text,/第一部分：12月09日开服后至01月06日04:59/);
+  assert.match(result.text,/第二部分：12月10日05:00至01月06日04:59/);
+  assert.match(result.text,/第三部分：12月11日05:00至01月06日04:59/);
+  assert.doesNotMatch(result.text,/12月16日10:00/,'an unrelated next section still cannot donate its time');
+  const split=observations(['「测试活动」限时活动','商店开启时间：12月3日5:00至1月4日4:59']);
+  split.passes[1].lines[1]={text:'商店开启时间：12月3日5:00至1月4日',confidence:0.99,box:[[10,60],[600,60],[600,90],[10,90]]};
+  split.passes[1].lines.push({text:'4:59',confidence:0.99,box:[[610,60],[700,60],[700,90],[610,90]]});
+  assert.match(validateImageText(split,{publishTime:now}).text,/兑换时间：12月3日5:00至1月4日4:59/);
+  split.passes[1].lines[2].box=[[1000,60],[1090,60],[1090,90],[1000,90]];
+  assert.equal(validateImageText(split,{publishTime:now}).accepted,0,'a clock in a separate column is not a continuation');
+});

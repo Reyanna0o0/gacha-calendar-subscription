@@ -9,6 +9,7 @@ const offer=/礼包|直购|特惠|售卖|充值返利|补给上架/;
 const paidDescription=/购买本组付费奖励|优惠组礼限时上架|限时售卖.*礼包/;
 const labelOf=text=>/兑换时间|商店.*时间|奖励领取时间/.test(text)?'兑换时间':text.match(/第[一二三四五六七八九十\d]+部分/)?.[0] || (/挑战.*(?:时间|开放)/.test(text)?'活动挑战关卡开放时间':'活动时间');
 const timeLabel=/^(?:(?:活动|商店|兑换|奖励领取|挑战|上架|本期UP|本期轮换)(?:开启|开放|关闭)?时间)[:：]?$/;
+const timeFragment=/^(?:(?:(?:活动|商店|兑换|奖励领取|挑战|上架|本期UP|本期轮换)(?:开启|开放|关闭)?时间|第[一二三四五六七八九十\d]+部分)[:：]?)?(?:20\d{2}年)?\d{1,3}(?:月|[:：])/;
 
 function bounds(line) {
   if(!Array.isArray(line.box) || line.box.length!==4 || line.box.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))return null;
@@ -33,7 +34,7 @@ function orderedLines(pass) {
   const reflow=[];
   for(const group of baselines){
     group.sort((a,b)=>a.left-b.left);
-    if(group.length>1 && group.every(x=>timeLabel.test(x.text)||/^(?:20\d{2}年)?\d{1,2}(?:月|[:：])/.test(x.text)) && group.filter(x=>range.test(x.text)).length<=1){
+    if(group.length>1 && group.every(x=>timeLabel.test(x.text)||timeFragment.test(x.text)) && group.some(x=>/\d{1,2}月/.test(x.text)) && group.filter(x=>range.test(x.text)).length<=1 && group.every((x,i)=>!i || x.left-group[i-1].right<=Math.max(x.height,group[i-1].height)*2.5)){
       const dated=group.filter(x=>!timeLabel.test(x.text));
       reflow.push({...group[0],text:group.map(x=>x.text).join(''),right:group.at(-1).right,bottom:Math.max(...group.map(x=>x.bottom)),confidence:Math.min(...dated.map(x=>x.confidence))});
     }else reflow.push(...group);
