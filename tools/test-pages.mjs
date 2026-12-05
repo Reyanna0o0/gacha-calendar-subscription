@@ -60,6 +60,18 @@ try {
   assert.equal((await api(new URL(removed.gameFeeds[0].feedURL).pathname)).status,503);
   const readded=await save(8,prefs);assert.equal(readded.gameFeeds[0].feedURL,split.feedURL);assert.equal((await api(splitPath)).status,200);
   checked('Pages 移除游戏清空原日历，重新关注沿用原链接，新游戏单独等待首次更新');
+  const groupId='group-pages-00001',group={id:groupId,name:'常玩游戏',gameIds:['fgo','hsr']};
+  const grouped=await save(9,{...prefs,games:[{id:'fgo'},{id:'hsr'}],subscriptionMode:'custom',groups:[group]}),groupPath=new URL(grouped.groupFeeds[0].feedURL).pathname;
+  const groupResponse=await api(groupPath),groupICS=await groupResponse.text();assert.equal(groupResponse.status,200);assert.match(groupICS,/X-WR-CALNAME:常玩游戏/);assert.match(groupICS,/SUMMARY:运行时验证/);
+  assert.equal((groupICS.match(/BEGIN:VEVENT/g)||[]).length,1);assert.equal(groupICS.match(/UID:([^\r]+)/)[1],splitICS.match(/UID:([^\r]+)/)[1]);
+  assert.equal((await api(groupPath,{method:'HEAD'})).status,200);assert.equal((await api(groupPath,{headers:{'If-None-Match':groupResponse.headers.get('etag')}})).status,304);
+  assert.equal((await api(groupPath.replace(groupId,'group-pages-00002'))).status,404);
+  const waiting=await save(10,{...prefs,games:[{id:'fgo'},{id:'hsr'}],groups:[{...group,name:'稍后更新',gameIds:['hsr']}]});assert.equal(waiting.groupFeeds[0].feedURL,grouped.groupFeeds[0].feedURL);assert.equal(waiting.groupFeeds[0].ready,false);assert.equal((await api(groupPath)).status,503);
+  const cleared=await save(11,{...prefs,groups:[{...group,name:'空分组',gameIds:[]}]});assert.equal(cleared.groupFeeds[0].feedURL,grouped.groupFeeds[0].feedURL);assert.equal(cleared.groupFeeds[0].ready,true);const emptyGroup=await api(groupPath);assert.equal(emptyGroup.status,200);assert.doesNotMatch(await emptyGroup.text(),/BEGIN:VEVENT/);
+  const filled=await save(12,{...prefs,groups:[{...group,name:'新组合',gameIds:['fgo']}]});assert.equal(filled.groupFeeds[0].feedURL,grouped.groupFeeds[0].feedURL);assert.match(await(await api(groupPath)).text(),/X-WR-CALNAME:新组合/);
+  const legacyGroup=await save(13,prefs);assert.deepEqual(legacyGroup.preferences.groups,filled.preferences.groups);
+  await save(14,{...prefs,groups:[]});const deletedGroup=await api(groupPath);assert.equal(deletedGroup.status,200);assert.doesNotMatch(await deletedGroup.text(),/BEGIN:VEVENT/);
+  checked('Pages 分组按成员输出与等待首次更新，改名、清空和调整成员不换链接');
 
 } finally {
   if(child&&child.exitCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});

@@ -2,7 +2,7 @@ import { normalizePreferences } from '../src/preferences.mjs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { calendarEvents, renderCalendar, itemView } from '../src/calendar.mjs';
 import games from './catalog.json' with { type: 'json' };
-import {calendarFeedPath,gameReadToken,parseCalendarPath} from '../src/feeds.mjs';
+import {calendarFeedPath,groupFeedPath,feedReadToken,calendarScope,parseCalendarPath} from '../src/feeds.mjs';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const equal=(a,b)=>timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)));
@@ -29,6 +29,7 @@ async function view(db,sub,origin,now) {
   const prefs=JSON.parse(sub.preferences),profiles=await profilesFor(db,prefs);
   return {id:sub.id,revision:sub.revision,preferences:prefs,feedURL:origin+calendarFeedPath(sub.id,sub.read_token),demo:false,localOnly:new URL(origin).hostname==='localhost' || new URL(origin).hostname==='127.0.0.1',events:calendarEvents({preferences:prefs},profiles,now).length,
     gameFeeds:prefs.games.map(choice=>({gameId:choice.id,name:byID.get(choice.id).name,feedURL:origin+calendarFeedPath(sub.id,sub.read_token,choice.id),events:calendarEvents({preferences:prefs},profiles,now,{gameId:choice.id}).length,ready:!!profiles[choice.profileKey]?.checkedAt})),
+    groupFeeds:(prefs.groups||[]).map(group=>({groupId:group.id,name:group.name,gameIds:group.gameIds,feedURL:origin+groupFeedPath(sub.id,sub.read_token,group.id),events:calendarEvents({preferences:prefs},profiles,now,{gameIds:group.gameIds}).length,ready:!group.gameIds.length||prefs.games.some(choice=>group.gameIds.includes(choice.id)&&profiles[choice.profileKey]?.checkedAt)})),
     sources:prefs.games.map(choice=>{const profile=profiles[choice.profileKey];return {id:choice.id,name:byID.get(choice.id).name,checkedAt:profile?.checkedAt || 0,health:profile?(now-profile.checkedAt>3*3600000?'超过 3 小时未更新；':'')+profile.health:'等待首次更新，后台约每小时自动抓取'};})};
 }
 
@@ -84,11 +85,12 @@ export default {async fetch(request,env) {
     }
     const feed=parseCalendarPath(url.pathname);
     if(feed && ['GET','HEAD'].includes(request.method)) {
-      const sub=await env.DB.prepare('SELECT * FROM subscriptions WHERE id=?').bind(feed.id).first(),game=feed.gameId===null?null:byID.get(feed.gameId);
-      if(!sub || (feed.gameId!==null&&!game) || !equal(game?gameReadToken(sub.read_token,game.id):sub.read_token,feed.token))throw fail('订阅不存在',404);
-      const prefs=JSON.parse(sub.preferences),selected={...prefs,games:prefs.games.filter(x=>!game||x.id===game.id)},profiles=await profilesFor(env.DB,selected);
+      const sub=await env.DB.prepare('SELECT * FROM subscriptions WHERE id=?').bind(feed.id).first();
+      if(!sub || !equal(feedReadToken(sub.read_token,feed),feed.token))throw fail('订阅不存在',404);
+      const prefs=JSON.parse(sub.preferences),scope=calendarScope(prefs,feed,byID);if(!scope)throw fail('订阅不存在',404);
+      const selected={...prefs,games:scope.games},profiles=await profilesFor(env.DB,selected);
       if(selected.games.length && !Object.values(profiles).some(x=>x.checkedAt))return send(503,{error:'日历等待首次抓取，请稍后重试'},{'Retry-After':'300'});
-      const ics=renderCalendar({preferences:prefs,revision:sub.revision},profiles,now,{gameId:game?.id??null,gameName:game?.name}),etag='"'+hash(ics)+'"';
+      const ics=renderCalendar({preferences:prefs,revision:sub.revision},profiles,now,scope.options),etag='"'+hash(ics)+'"';
       if(request.headers.get('If-None-Match')===etag)return send(304,undefined,{ETag:etag});
       return send(200,request.method==='HEAD'?undefined:ics,{'Content-Type':'text/calendar; charset=utf-8','Cache-Control':'private, max-age=60',ETag:etag});
     }

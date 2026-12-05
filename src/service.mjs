@@ -8,7 +8,7 @@ import { transport as liveTransport } from './transport.mjs';
 import { reconcile, renderCalendar, calendarEvents, itemView } from './calendar.mjs';
 import { createImageTextReader } from './image-text.mjs';
 import { sourceHealth } from './source-health.mjs';
-import {calendarFeedPath,gameReadToken,parseCalendarPath} from './feeds.mjs';
+import {calendarFeedPath,groupFeedPath,feedReadToken,calendarScope,parseCalendarPath} from './feeds.mjs';
 const defaultTransport={...liveTransport,readImageText:createImageTextReader()};
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -44,6 +44,7 @@ export async function createService({ filename, publicURL, createKey, allowedOri
     return { id:subscription.id, revision:subscription.revision, preferences:subscription.preferences, feedURL:urlOf(subscription), demo, localOnly:local,
       events:calendarEvents(subscription,state.profiles,now()).length,
       gameFeeds:subscription.preferences.games.map(choice=>({gameId:choice.id,name:byID.get(choice.id).name,feedURL:urlOf(subscription,choice.id),events:calendarEvents(subscription,state.profiles,now(),{gameId:choice.id}).length,ready:!!state.profiles[choice.profileKey]?.completedAt})),
+      groupFeeds:(subscription.preferences.groups||[]).map(group=>({groupId:group.id,name:group.name,gameIds:group.gameIds,feedURL:base.origin+groupFeedPath(subscription.id,subscription.readToken,group.id),events:calendarEvents(subscription,state.profiles,now(),{gameIds:group.gameIds}).length,ready:!group.gameIds.length||subscription.preferences.games.some(choice=>group.gameIds.includes(choice.id)&&state.profiles[choice.profileKey]?.completedAt)})),
       sources:subscription.preferences.games.map(x=>({id:x.id,name:byID.get(x.id)?.name,checkedAt:state.profiles[x.profileKey]?.checkedAt || 0,health:state.profiles[x.profileKey]?.health || '等待更新'})) };
   }
   let refreshing=null;
@@ -88,12 +89,13 @@ export async function createService({ filename, publicURL, createKey, allowedOri
       if(request.method==='GET' && url.pathname==='/api/games') {send(200,{games,demo,localOnly:local});return;}
       const feed=parseCalendarPath(url.pathname);
       if(feed && ['GET','HEAD'].includes(request.method)) {
-        const subscription=state.subscriptions[feed.id],game=feed.gameId===null?null:byID.get(feed.gameId);
-        if(!subscription || (feed.gameId!==null&&!game) || !equal(feed.token,game?gameReadToken(subscription.readToken,game.id):subscription.readToken)) throw fail('订阅不存在',404);
-        const selected=subscription.preferences.games.filter(x=>!game||x.id===game.id);
+        const subscription=state.subscriptions[feed.id];
+        if(!subscription || !equal(feed.token,feedReadToken(subscription.readToken,feed))) throw fail('订阅不存在',404);
+        const scope=calendarScope(subscription.preferences,feed,byID);if(!scope)throw fail('订阅不存在',404);
+        const selected=scope.games;
         // Removed games return an empty calendar to clear old entries on refresh.
         if(selected.length && selected.every(x=>!state.profiles[x.profileKey]?.completedAt)) throw fail('日历正在首次更新，请稍后重试',503);
-        const ics=renderCalendar(subscription,state.profiles,now(),{gameId:game?.id??null,gameName:game?.name}), etag='"'+hash(ics)+'"';
+        const ics=renderCalendar(subscription,state.profiles,now(),scope.options), etag='"'+hash(ics)+'"';
         if(request.headers['if-none-match']===etag) {send(304);return;}
         send(200,request.method==='HEAD' ? undefined : ics,{'Content-Type':'text/calendar; charset=utf-8','Cache-Control':'private, max-age=60','ETag':etag});return;
       }

@@ -62,6 +62,19 @@ test('split preference and title style survive older clients without changing sh
   for(const bad of [{subscriptionMode:'other'},{subscriptionMode:null},{titleStyle:'other'},{titleStyle:null}])assert.throws(()=>normalizePreferences({...base,...bad},games),e=>e.status===400);
 });
 
+test('custom groups keep IDs across names and membership, preserve legacy saves and prune unfollowed games',()=>{
+  const groups=[{id:'group-primary-0001',name:' 一起玩 ',gameIds:['one','two']},{id:'group-spare-00002',name:'候补',gameIds:[]}];
+  const grouped=normalizePreferences({...base,subscriptionMode:'custom',groups},games);
+  assert.equal(grouped.groups[0].name,'一起玩');assert.deepEqual(grouped.games,prefs.games);
+  const renamed=normalizePreferences({...base,groups:[{...grouped.groups[0],name:'常玩',gameIds:['two']}]},games,grouped);
+  assert.equal(renamed.groups[0].id,grouped.groups[0].id);assert.equal(renamed.subscriptionMode,'custom');
+  assert.deepEqual(normalizePreferences(base,games,grouped).groups,grouped.groups);
+  const removed=normalizePreferences({...base,games:[{id:'two'}]},games,grouped);
+  assert.deepEqual(removed.groups.map(group=>group.gameIds),[['two'],[]]);
+  assert.deepEqual(normalizePreferences({...base,groups:[]},games,grouped).groups,[]);
+  for(const invalid of [null,[{...groups[0],id:'short'}],[groups[0],groups[0]],[{...groups[0],name:''}],[{...groups[0],gameIds:['one','one']}],[{...groups[0],gameIds:['missing']}],[groups[0],{...groups[1],gameIds:['two']}],[groups[0],{...groups[1],name:'一起玩'}]])assert.throws(()=>normalizePreferences({...base,groups:invalid},games),e=>e.status===400);
+});
+
 test('per-game calendars scope entries, name the calendar and simplify titles with stable event identities',()=>{
   const other=reconcile([],source,games[1],NOW),allProfiles={...profiles,[prefs.games[1].profileKey]:{items:other,checkedAt:NOW}};
   const sub={preferences:prefs},options={gameId:'one',gameName:'示例游戏'};

@@ -10,7 +10,7 @@ export function normalizePreferences(input, games, previous) {
   if (!modes.includes(input.mode)) throw fail('日程显示方式无效');
   const subscriptionMode=owns(input,'subscriptionMode')?input.subscriptionMode:previous?.subscriptionMode??'combined';
   const titleStyle=owns(input,'titleStyle')?input.titleStyle:previous?.titleStyle??'auto';
-  if(!['combined','per-game'].includes(subscriptionMode))throw fail('订阅拆分方式无效');
+  if(!['combined','per-game','custom'].includes(subscriptionMode))throw fail('订阅拆分方式无效');
   if(!['auto','activity','game'].includes(titleStyle))throw fail('日程标题方式无效');
   const kinds = (value, allowEmpty=false) => {
     if (!Array.isArray(value) || (!allowEmpty && !value.length) || value.some(x=>!['gacha','event'].includes(x))) throw fail('日程内容无效，请选择卡池或活动');
@@ -47,5 +47,23 @@ export function normalizePreferences(input, games, previous) {
     return {id:game.id,gachaSource,eventSource,profileKey,mode,kinds:content===null?null:kinds(content,true),selection,
       excludedItems:ids(itemSetting('excludedItems')),includedItems:ids(itemSetting('includedItems'))};
   });
-  return {name,mode:input.mode,kinds:defaultKinds,games:choices,subscriptionMode,titleStyle};
+  const explicitGroups=owns(input,'groups'),inputGroups=explicitGroups?input.groups:previous?.groups??[];
+  if(!Array.isArray(inputGroups)||inputGroups.length>63)throw fail('最多保存 63 个分组');
+  const groupIDs=new Set(),groupNames=new Set(),assigned=new Set();
+  const groups=inputGroups.map(group=>{
+    if(!group||typeof group.id!=='string'||! /^[\w-]{16,64}$/.test(group.id)||groupIDs.has(group.id))throw fail('分组编号无效或重复');
+    groupIDs.add(group.id);
+    const groupName=typeof group.name==='string'?group.name.trim():'';
+    if(!groupName||groupName.length>80)throw fail('分组名称需为 1–80 个字符');
+    if(groupNames.has(groupName))throw fail('分组名称不能重复');groupNames.add(groupName);
+    if(!Array.isArray(group.gameIds)||group.gameIds.length>63)throw fail('分组游戏无效');
+    const gameIds=[];
+    for(const id of group.gameIds){
+      if(typeof id!=='string')throw fail('分组游戏无效');
+      if(!seen.has(id)){if(explicitGroups)throw fail('请先关注分组中的游戏');continue;}
+      if(assigned.has(id))throw fail('每款游戏只能属于一个分组');assigned.add(id);gameIds.push(id);
+    }
+    return {id:group.id,name:groupName,gameIds};
+  });
+  return {name,mode:input.mode,kinds:defaultKinds,games:choices,subscriptionMode,titleStyle,groups};
 }

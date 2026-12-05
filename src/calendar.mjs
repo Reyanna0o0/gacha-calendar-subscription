@@ -73,12 +73,13 @@ export function itemView(choice, profiles, now) {
     items:availableItems(choice,profiles,now).map(({uid,title,side,startTs,endTs,stale,groupKey,groupTitle,groupKind})=>({uid,title,side,startTs,endTs,stale,...(groupKey?{group:{key:groupKey,title:groupTitle,kind:groupKind}}:{})}))};
 }
 
-export function calendarEvents(subscription, profiles, now, {gameId=null}={}) {
+export function calendarEvents(subscription, profiles, now, {gameId=null,gameIds=null}={}) {
   const events = [];
   const titleStyle=subscription.preferences.titleStyle||'auto';
   const showGame=titleStyle==='game'||(titleStyle==='auto'&&gameId===null);
   for (const choice of subscription.preferences.games) {
     if(gameId!==null && choice.id!==gameId)continue;
+    if(gameIds!==null && !gameIds.includes(choice.id))continue;
     const mode=choice.mode && choice.mode!=='inherit'?choice.mode:subscription.preferences.mode;
     for (const item of availableItems(choice,profiles,now)) {
       if (!selectedItem(choice,item,subscription.preferences)) continue;
@@ -94,7 +95,7 @@ export function calendarEvents(subscription, profiles, now, {gameId=null}={}) {
 }
 
 export function renderCalendar(subscription, profiles, now, options={}) {
-  const name=options.gameId?options.gameName:subscription.preferences.name;
+  const name=options.calendarName??(options.gameId?options.gameName:subscription.preferences.name);
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//gacha-calendar//subscription-prototype//ZH', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:' + text(name)];
   for (const event of calendarEvents(subscription, profiles, now, options)) {
     const modifiedAt=Math.max(event.modifiedAt,subscription.preferences.modifiedAt||0);
