@@ -1,5 +1,6 @@
+import { normalizePreferences } from '../src/preferences.mjs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { calendarEvents, renderCalendar } from '../src/calendar.mjs';
+import { calendarEvents, renderCalendar, itemView } from '../src/calendar.mjs';
 import games from './catalog.json' with { type: 'json' };
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -7,24 +8,11 @@ const equal=(a,b)=>timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)));
 const token=()=>randomBytes(24).toString('base64url');
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const byID=new Map(games.map(game=>[game.id,game]));
-const activeSQL="SELECT DISTINCT json_extract(value,'$.profileKey') AS key, value AS choice FROM subscriptions, json_each(subscriptions.preferences,'$.games')";
-function preferences(input) {
-  if(!input || typeof input!=='object')throw fail('订阅设置无效');
-  const name=String(input.name || '').trim();
-  if(!name || name.length>80 || !['range','milestones'].includes(input.mode))throw fail('日历名称或显示方式无效');
-  if(!Array.isArray(input.kinds) || !input.kinds.length || input.kinds.some(x=>!['gacha','event'].includes(x)))throw fail('至少选择一种日程内容');
-  if(!Array.isArray(input.games) || !input.games.length || input.games.length>63)throw fail('请选择 1–63 个游戏或区服');
-  const seen=new Set();
-  const choices=input.games.map(choice=>{
-    const game=byID.get(choice.id);if(!game || seen.has(game.id))throw fail('游戏不存在或重复');seen.add(game.id);
-    const gachaSource=choice.gachaSource || '',eventSource=choice.eventSource || '';
-    if(typeof gachaSource!=='string' || (gachaSource && !game.altSources.some(x=>x.value===gachaSource)))throw fail('卡池来源未登记');
-    if(typeof eventSource!=='string' || (eventSource && !game.eventAltSources.some(x=>x.value===eventSource)))throw fail('活动来源未登记');
-    return {id:game.id,gachaSource,eventSource,profileKey:hash(JSON.stringify([game.id,gachaSource,eventSource])).slice(0,32)};
-  });
-  return {name,mode:input.mode,kinds:[...new Set(input.kinds)].sort(),games:choices};
-}
-async function readJSON(request,limit=32768) {
+// Display preferences belong to each subscriber; only source choices identify
+// a shared refresh job. Never include private item selections in scrape jobs.
+const activeSQL="SELECT DISTINCT json_extract(value,'$.profileKey') AS key, json_object('id',json_extract(value,'$.id'),'gachaSource',json_extract(value,'$.gachaSource'),'eventSource',json_extract(value,'$.eventSource'),'profileKey',json_extract(value,'$.profileKey')) AS choice FROM subscriptions, json_each(subscriptions.preferences,'$.games')";
+const preferences=(input,previous)=>normalizePreferences(input,games,previous);
+async function readJSON(request,limit=131072) {
   if(Number(request.headers.get('content-length'))>limit)throw fail('请求过大',413);
   const reader=request.body?.getReader();if(!reader)throw fail('请求正文为空');
   const chunks=[];let length=0;
@@ -110,14 +98,20 @@ export default {async fetch(request,env) {
       const sub={id,edit_hash:hash(editToken),read_token:readToken,preferences:JSON.stringify(prefs),revision:1};
       return send(201,{...await view(env.DB,sub,origin,now),editToken});
     }
-    const match=url.pathname.match(/^\/api\/subscriptions\/([\w-]{32})$/);
+    const match=url.pathname.match(/^\/api\/subscriptions\/([\w-]{32})(\/items)?$/);
     if(!match)throw fail('接口不存在',404);
     const sub=await env.DB.prepare('SELECT * FROM subscriptions WHERE id=?').bind(match[1]).first();
     const credential=(request.headers.get('Authorization') || '').replace(/^Bearer /,'');
     if(!sub || !equal(hash(credential),sub.edit_hash))throw fail('管理码无效或订阅已删除',401);
+    if(match[2]) {
+      if(request.method!=='GET')throw fail('请求方法不受支持',405);
+      const prefs=JSON.parse(sub.preferences),choice=prefs.games.find(x=>x.id===url.searchParams.get('game'));
+      if(!choice)throw fail('请先保存该游戏的订阅设置',404);
+      return send(200,itemView(choice,await profilesFor(env.DB,{games:[choice]}),now));
+    }
     if(request.method==='GET')return send(200,await view(env.DB,sub,origin,now));
     if(request.method==='PUT') {
-      const input=await readJSON(request),prefs=preferences(input.preferences);
+      const input=await readJSON(request),prefs=preferences(input.preferences,JSON.parse(sub.preferences));
       if(!Number.isInteger(input.revision) || input.revision<1)throw fail('修订号无效');
       const changed=await env.DB.prepare('UPDATE subscriptions SET preferences=?,revision=revision+1 WHERE id=? AND revision=? RETURNING *').bind(JSON.stringify(prefs),sub.id,input.revision).first();
       if(!changed)throw fail('另一端已修改设置，请重新读取后再保存',409);

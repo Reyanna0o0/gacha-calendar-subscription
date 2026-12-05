@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>我的二游日历</title>
-<style>body{font:15px system-ui;margin:0;background:#f5f6f9;color:#232a38}main{max-width:820px;margin:32px auto;padding:0 18px}h1{font-size:24px}p{line-height:1.7;color:#576170}#subscription{background:white;border-radius:14px}footer{padding:20px 0;font-size:12px}</style>
-<main><h1>我的二游日历</h1><p>选择关注的游戏，生成苹果日历订阅链接<br>创建需要服务提供者给出的创建码；已有订阅可用管理码绑定</p><div id="subscription"></div><footer>订阅链接用于读取日历，管理码用于调整设置，请妥善保存</footer></main>
+<style>
+:root{color-scheme:light dark}body{font:15px system-ui,-apple-system,sans-serif;margin:0;background:#f5f7fb;color:#263247}main{max-width:1040px;margin:32px auto;padding:0 24px}header{margin-bottom:20px}h1{font-size:30px;letter-spacing:-1px;margin:12px 0}header p{color:#667184;line-height:1.7;margin:0}.eyebrow{font-size:12px;font-weight:600;letter-spacing:2px;color:#4565a5}footer{padding:26px 0;font-size:12px;color:#667184;line-height:1.7}@media(prefers-color-scheme:dark){body{background:#121b28;color:#e6edf8}header p,footer{color:#a9b6c9}.eyebrow{color:#a6bfff}}@media(max-width:600px){main{margin:24px auto;padding:0 14px}h1{font-size:26px}header{margin-bottom:22px}}
+</style>
+<main><header><span class="eyebrow">游戏日程 · 持续订阅</span><h1>我的二游日历</h1><p>选好游戏与活动，让你的日历只留下想关注的日程。</p></header><div id="subscription"></div><footer>日程以游戏公告为准。订阅链接用于读取日历；管理码用于调整设置，请妥善保存。</footer></main>
 <script type="module">
 import {mountSubscriptionSettings} from './subscription-ui.js';
-mountSubscriptionSettings(document.querySelector('#subscription'),{serverURL:location.origin,loadBinding:()=>JSON.parse(localStorage.getItem('gacha-subscription') || 'null'),saveBinding:value=>value?localStorage.setItem('gacha-subscription',JSON.stringify(value)):localStorage.removeItem('gacha-subscription')});
+mountSubscriptionSettings(document.querySelector('#subscription'),{serverURL:location.origin,autoConnect:true,loadBinding:()=>JSON.parse(localStorage.getItem('gacha-subscription') || 'null'),saveBinding:value=>value?localStorage.setItem('gacha-subscription',JSON.stringify(value)):localStorage.removeItem('gacha-subscription')});
 </script></html>

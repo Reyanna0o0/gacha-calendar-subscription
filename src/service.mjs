@@ -1,10 +1,11 @@
 import http from 'node:http';
+import { normalizePreferences } from './preferences.mjs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createEngine } from '../vendor/core.mjs';
 import { openStore } from './store.mjs';
 import { transport as liveTransport } from './transport.mjs';
-import { reconcile, renderCalendar, calendarEvents } from './calendar.mjs';
+import { reconcile, renderCalendar, calendarEvents, itemView } from './calendar.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const token = () => randomBytes(24).toString('base64url');
@@ -12,9 +13,9 @@ const equal = (a,b) => timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b))
 const fail = (message,status=400) => Object.assign(new Error(message),{status});
 const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 const readJSON = request => new Promise((resolve,reject) => {
-  if (Number(request.headers['content-length']) > 32768) { request.resume(); reject(fail('请求过大',413)); return; }
+  if (Number(request.headers['content-length']) > 131072) { request.resume(); reject(fail('请求过大',413)); return; }
   let length = 0, chunks = [];
-  request.on('data', chunk => { length += chunk.length; if (length > 32768) { chunks=[]; reject(fail('请求过大',413)); } else chunks.push(chunk); });
+  request.on('data', chunk => { length += chunk.length; if (length > 131072) { chunks=[]; reject(fail('请求过大',413)); } else chunks.push(chunk); });
   request.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { reject(fail('请求不是有效 JSON')); } });
   request.on('error',reject);
 });
@@ -29,25 +30,7 @@ export async function createService({ filename, publicURL, createKey, allowedOri
   const games = registry.filter(x=>!x.custom).map(x=>({ id:x.id,name:x.name,source:x.source || '',eventSource:x.eventSource || '',altSources:x.altSources || [],eventAltSources:x.eventAltSources || [] }));
   const byID = new Map(games.map(x=>[x.id,x]));
   const urlOf = subscription => `${base.origin}/cal/${subscription.id}/${subscription.readToken}.ics`;
-  function normalize(input) {
-    if (!input || typeof input!=='object') throw fail('订阅设置无效');
-    const name = String(input.name || '').trim();
-    if (!name || name.length>80) throw fail('日历名称需为 1–80 个字符');
-    if (!['range','milestones'].includes(input.mode)) throw fail('日程显示方式无效');
-    if (!Array.isArray(input.kinds) || !input.kinds.length || input.kinds.some(x=>!['gacha','event'].includes(x))) throw fail('至少选择一种日程内容');
-    if (!Array.isArray(input.games) || !input.games.length || input.games.length>63) throw fail('请选择 1–63 个游戏或区服');
-    const seen=new Set();
-    const choices=input.games.map(choice=>{
-      const game=byID.get(choice.id);
-      if (!game || seen.has(game.id)) throw fail('游戏不存在或重复');
-      seen.add(game.id);
-      const gachaSource=choice.gachaSource || '', eventSource=choice.eventSource || '';
-      if (typeof gachaSource!=='string' || (gachaSource && !game.altSources.some(x=>x.value===gachaSource))) throw fail(`${game.name}的卡池来源未登记`);
-      if (typeof eventSource!=='string' || (eventSource && !game.eventAltSources.some(x=>x.value===eventSource))) throw fail(`${game.name}的活动来源未登记`);
-      return { id:game.id,gachaSource,eventSource,profileKey:hash(JSON.stringify([game.id,gachaSource,eventSource])).slice(0,32) };
-    });
-    return {name,mode:input.mode,kinds:[...new Set(input.kinds)].sort(),games:choices};
-  }
+  const normalize=(input,previous)=>normalizePreferences(input,games,previous);
   function ensureProfiles(preferences) {
     for(const choice of preferences.games) if (!state.profiles[choice.profileKey]) state.profiles[choice.profileKey]={ choice, cache:{},items:[],checkedAt:0,completedAt:0,health:'等待更新' };
   }
@@ -126,15 +109,21 @@ export async function createService({ filename, publicURL, createKey, allowedOri
         state.subscriptions[id]=subscription;ensureProfiles(preferences);save();schedule();
         send(201,{...view(subscription),editToken});return;
       }
-      const match=url.pathname.match(/^\/api\/subscriptions\/([\w-]+)$/);
+      const match=url.pathname.match(/^\/api\/subscriptions\/([\w-]+)(\/items)?$/);
       const subscription=match && state.subscriptions[match[1]];
       const editToken=String(request.headers.authorization || '').replace(/^Bearer /,'');
       if(!subscription || !equal(hash(editToken),subscription.editHash)) throw fail('管理码无效或订阅已删除',401);
+      if(match[2]) {
+        if(request.method!=='GET')throw fail('请求方法不受支持',405);
+        const choice=subscription.preferences.games.find(x=>x.id===url.searchParams.get('game'));
+        if(!choice)throw fail('请先保存该游戏的订阅设置',404);
+        send(200,itemView(choice,state.profiles,now()));return;
+      }
       if(request.method==='GET') {send(200,view(subscription));return;}
       if(request.method==='PUT') {
         const body=await readJSON(request);
         if(body.revision!==subscription.revision) throw fail('另一端已修改设置，请重新读取后再保存',409);
-        const preferences=normalize(body.preferences);
+        const preferences=normalize(body.preferences,subscription.preferences);
         subscription.preferences=preferences;subscription.revision++;ensureProfiles(preferences);prune();save();schedule();send(200,view(subscription));return;
       }
       if(request.method==='DELETE') {delete state.subscriptions[subscription.id];prune();save();send(200,{deleted:true});return;}

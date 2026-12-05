@@ -37,6 +37,17 @@ try {
   const updated=await api(route,{method:'PUT',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify({revision:1,preferences:{...prefs,name:'已保存的测试日历'}})});assert.equal(updated.status,200);assert.equal((await updated.json()).feedURL,view.feedURL);
   const fresh=await api(feed,{headers:{'If-None-Match':r.headers.get('etag')}});assert.equal(fresh.status,200);assert.match(await fresh.text(),/X-WR-CALNAME:已保存的测试日历/);checked('保存设置保留同一链接，旧缓存得到新内容');
   assert.equal((await api(feed,{method:'HEAD'})).status,200);checked('日历 HEAD 请求可用');
+  assert.equal((await api(route+'/items?game=fgo')).status,401);
+  assert.equal((await api(route+'/items?game=hsr',{headers:auth})).status,404);
+  const inventory=await (await api(route+'/items?game=fgo',{headers:auth})).json();assert.equal(inventory.items.length,1);checked('活动列表受管理权限保护，仅返回已订阅游戏');
+  const save=async(revision,preferences)=>{const r=await api(route,{method:'PUT',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify({revision,preferences})});assert.equal(r.status,200);return r.json();};
+  const ended=await save(2,{...prefs,mode:'end'});assert.equal(ended.feedURL,view.feedURL);
+  const endICS=await (await api(feed)).text();assert.match(endICS,/· 结束/);assert.doesNotMatch(endICS,/DTEND:/);checked('仅结束时间通过真实 Pages 与 D1 输出');
+  const selected=await save(3,{...prefs,games:[{id:'fgo',excludedItems:[inventory.items[0].uid]}]});assert.equal(selected.events,0);
+  const excluded=await api(feed,{headers:{'If-None-Match':r.headers.get('etag')}});assert.equal(excluded.status,200);assert.doesNotMatch(await excluded.text(),/BEGIN:VEVENT/);
+  const legacy=await save(4,{...prefs,name:'旧客户端保存'});assert.equal(legacy.events,0,'旧客户端不能清空详细勾选');
+  const restored=await save(5,{...prefs,games:[{id:'fgo',excludedItems:[]}]});assert.equal(restored.events,1);assert.equal(restored.feedURL,view.feedURL);checked('逐项取消和恢复更新同一订阅，兼容旧客户端保存');
+
 } finally {
   if(child&&child.exitCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});
   fs.mkdirSync('Evidence',{recursive:true});fs.writeFileSync('Evidence/pages-local-checks.json',JSON.stringify({checkedAt:new Date().toISOString(),checks,boundary:'真实本地 Pages 运行时，隔离 D1 与明确测试数据；不修改生产订阅'},null,2)+'\n');

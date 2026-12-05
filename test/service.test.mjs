@@ -35,6 +35,9 @@ test('subscription lifecycle, persistence, authority and shared refresh',async()
     const second=await (await request('/api/subscriptions','POST',prefs,{'X-Create-Key':KEY})).json();
     calls=0;await app.refreshDue();assert.equal(calls,1,'two subscribers share one source refresh');
     const calendar=await request(feedPath),initial=await calendar.text();assert.match(initial,/BEGIN:VEVENT/);assert.match(initial,/中文活动\\,测试\\;换行\\n换行/);
+    assert.equal((await request(route+'/items?game=one')).status,401);
+    assert.equal((await request(route+'/items?game=two','GET',undefined,auth)).status,404,'cannot read an unsubscribed source');
+    const inventory=await (await request(route+'/items?game=one','GET',undefined,auth)).json();assert.equal(inventory.items.length,1);assert.ok(inventory.items[0].uid);
     assert.equal((await request(feedPath,'GET',undefined,{'If-None-Match':calendar.headers.get('etag')})).status,304);
     const uid=initial.match(/UID:([^\r]+)/)[1];
     current={...current,events:[{...eventRow,endTs:NOW+2*DAY}]};await app.refreshDue(true);

@@ -48,14 +48,33 @@ export function reconcile(previous, record, game, now) {
   return items;
 }
 
+export function availableItems(choice, profiles, now) {
+  return (profiles[choice.profileKey]?.items || []).filter(item=>item.endTs>=now-30*DAY);
+}
+
+export function selectedItem(choice, item, preferences) {
+  if (!(choice.kinds ?? preferences.kinds).includes(item.side)) return false;
+  return choice.selection==='selected' ? (choice.includedItems || []).includes(item.uid) : !(choice.excludedItems || []).includes(item.uid);
+}
+
+export function itemView(choice, profiles, now) {
+  const profile=profiles[choice.profileKey];
+  return {gameId:choice.id,profileKey:choice.profileKey,checkedAt:profile?.checkedAt || 0,
+    items:availableItems(choice,profiles,now).map(({uid,title,side,startTs,endTs,stale})=>({uid,title,side,startTs,endTs,stale}))};
+}
+
 export function calendarEvents(subscription, profiles, now) {
   const events = [];
   for (const choice of subscription.preferences.games) {
-    for (const item of profiles[choice.profileKey]?.items || []) {
-      if (!subscription.preferences.kinds.includes(item.side) || item.endTs < now - 30 * DAY) continue;
+    const mode=choice.mode && choice.mode!=='inherit'?choice.mode:subscription.preferences.mode;
+    for (const item of availableItems(choice,profiles,now)) {
+      if (!selectedItem(choice,item,subscription.preferences)) continue;
       const base = { ...item, summary: `${item.gameName} · ${item.title}` };
-      if (subscription.preferences.mode === 'range') events.push({ ...base, suffix: 'range' });
-      else for (const [suffix, label, at] of [['start', '开始', item.startTs], ['end', '结束', item.endTs]]) events.push({ ...base, suffix, summary: `${base.summary} · ${label}`, startTs: at, endTs: at });
+      if (mode === 'range') events.push({ ...base, suffix: 'range' });
+      else for (const [suffix, label, at] of [['start', '开始', item.startTs], ['end', '结束', item.endTs]]) {
+        if(mode==='end' && suffix==='start')continue;
+        events.push({ ...base, suffix, summary: `${base.summary} · ${label}`, startTs: at, endTs: at });
+      }
     }
   }
   return events.sort((a,b) => a.startTs-b.startTs || a.uid.localeCompare(b.uid) || a.suffix.localeCompare(b.suffix));

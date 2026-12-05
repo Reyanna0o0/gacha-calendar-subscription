@@ -40,6 +40,8 @@ try {
   assert.equal((await api('/internal/jobs','GET',undefined,auth)).status,401);checked('只读、管理和刷新凭据相互隔离');
   assert.equal((await api(feed)).status,503);checked('首次抓取前不返回误导的空日历');
   const second=await (await api('/api/subscriptions','POST',prefs,{'X-Create-Key':CREATE})).json();
+  await api('/api/subscriptions/'+second.id,'PUT',{revision:1,preferences:{...prefs,games:[{id:'fgo',mode:'end',selection:'selected',includedItems:[]}]}},{Authorization:'Bearer '+second.editToken});
+  const jobs=await (await api('/internal/jobs','GET',undefined,{Authorization:'Bearer '+SYNC})).json();assert.equal(jobs.jobs.length,1);assert.ok(!('includedItems' in jobs.jobs[0]));checked('不同订阅的活动选择仍共享同一次来源抓取');
   const firstSync=await refreshCloudflare({origin,key:SYNC,engineFactory:factory,now:()=>future});assert.equal(firstSync.profiles,1);assert.equal(firstSync.completed,1);checked('两份订阅共享一次抓取，Node 任务上传 D1 成功');
   const firstResponse=await api(feed),ics=await firstResponse.text();assert.equal(firstResponse.status,200);assert.match(ics,/SUMMARY:Fate\/Grand Order · 部署验证活动/);
   const uid=ics.match(/UID:([^\r]+)/)[1];assert.equal((await api(feed,'GET',undefined,{'If-None-Match':firstResponse.headers.get('etag')})).status,304);checked('ICS 内容、UID 和 ETag 可读取');
