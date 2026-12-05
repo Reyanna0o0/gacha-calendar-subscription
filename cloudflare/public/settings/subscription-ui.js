@@ -24,18 +24,27 @@ export function groupCalendarItems(items) {
   return [...groups.values()].sort((a,b)=>(a.kind==='other')-(b.kind==='other') || Math.max(...b.items.map(i=>i.endTs))-Math.max(...a.items.map(i=>i.endTs)));
 }
 const GCS_STYLE=`
-:host{display:block;color:inherit;font:inherit;color-scheme:light dark;--accent:#345fc2;--line:#8792a32e;--muted:#667184;--panel:var(--dsw-alias-background-l1,#fff)}
-*{box-sizing:border-box}[hidden]{display:none!important}h2,h3,p{margin:0}h2{font-size:19px;letter-spacing:-.3px}h3{font-size:16px}.card{display:grid;gap:20px}
-p,.small{font-size:13px;line-height:1.65;color:var(--muted)}.section,.output,.connection{border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--panel)}
-.row,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.toolbar{justify-content:space-between}.stack{display:grid;gap:14px}.section-title{margin-bottom:18px}.field{display:grid;gap:7px;flex:1;min-width:180px;font-size:13px}.field input,.field select{width:100%}
-input,select,button,a.action{font:inherit;font-size:14px;border:1px solid #8792a34d;border-radius:9px;padding:10px 12px;background:transparent;color:inherit;max-width:100%;min-height:40px}button,a.action{cursor:pointer;text-decoration:none;text-align:center}button:hover,a.action:hover{background:#8792a312}button:disabled{opacity:.5;cursor:default}button.primary,a.primary{background:var(--accent);color:#fff;border-color:var(--accent)}button.primary:hover,a.primary:hover{background:#294fa9}
-input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #547cdb88;outline-offset:3px}input[type=checkbox]{width:18px;height:18px;min-height:18px;accent-color:var(--accent);flex:none}.check{display:flex;align-items:center;gap:9px;font-size:14px}
-.muted{color:var(--muted)}.badge{font-size:12px;line-height:1.5;border-radius:20px;padding:4px 9px;background:#edf2ff;color:#3e5c9c}.warning{background:#bb802513;color:#926319;border-radius:9px;padding:10px 12px}.danger{color:#b4413b}details>summary{cursor:pointer;font-size:14px;padding:10px 0;line-height:1.6}details[open]>summary{margin-bottom:10px}.output{background:linear-gradient(120deg,#eef3ff,var(--panel));display:grid;gap:14px}.output h2{font-size:18px}.feed{width:100%;font-family:ui-monospace,monospace;font-size:12px}.link-details{border-top:1px solid var(--line);padding-top:4px}.qr{display:inline-block;padding:10px;background:white;border-radius:12px}.qr svg{width:190px;height:190px;display:block}
-.chooser{margin-top:18px;padding:16px;border-radius:12px;background:#8792a30b;border:1px solid var(--line)}.chooser input{width:100%}.catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px;max-height:320px;overflow:auto}.catalog button{text-align:left;display:flex;justify-content:space-between;gap:8px}.catalog button[data-added=true]{background:#345fc210;color:var(--accent)}
-.games{display:grid;gap:14px;margin-top:18px}.game{border:1px solid var(--line);border-radius:13px;padding:18px}.game-head{margin-bottom:14px}.game .row{margin:10px 0}.game .health{margin-top:6px;font-size:12px}.source-settings{border-top:1px solid var(--line);margin-top:10px}.activity-details{border-top:1px solid var(--line);margin-top:14px}.items{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:10px}.item{display:flex;align-items:flex-start;gap:10px;padding:12px;border-bottom:1px solid var(--line);cursor:pointer}.item:last-child{border-bottom:0}.item input{margin-top:3px}.item-body{flex:1;min-width:0}.item-title{display:block;font-size:14px;line-height:1.55;overflow-wrap:anywhere}.item-meta{display:block;font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6}.item.off{opacity:.55}.empty{padding:24px 12px;text-align:center;font-size:14px;color:var(--muted);line-height:1.8}.status{font-size:13px;line-height:1.6;overflow-wrap:anywhere}.error{color:#b4413b}.savebar{position:sticky;bottom:12px;z-index:2;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px 18px;box-shadow:0 6px 24px #25314b14}.savebar p{margin-top:3px}.advanced{border-top:1px solid var(--line);padding-top:4px}.read-actions{display:flex;align-items:center;gap:8px}.manual-copy{width:100%}
-.activity-group{border-bottom:1px solid var(--line)}.activity-group:last-child{border-bottom:0}.activity-group>summary{padding:12px;background:#8792a30b;font-weight:600}.activity-group[open]>summary{margin-bottom:0}.group-children{margin-left:16px;border-left:2px solid var(--line)}.group-actions{display:flex;gap:8px;padding:8px 12px}.group-actions button{font-size:12px;min-height:32px;padding:5px 9px}
-@media(prefers-color-scheme:dark){:host{--panel:var(--dsw-alias-background-l1,#1c2534);--muted:#a9b6c9;--line:#9badc52e}.output{background:linear-gradient(120deg,#243651,var(--panel))}.badge{background:#314366;color:#c2d2ff}.warning{color:#e6bb72}}
-@media(max-width:600px){.section,.output,.connection{padding:16px;border-radius:14px}.game{padding:14px}.catalog{grid-template-columns:1fr}.field{min-width:100%}.game-head{align-items:flex-start}.game-head button{padding:6px 10px;min-height:34px}.savebar{bottom:8px;padding:12px}.savebar .toolbar{gap:8px}.savebar .primary{flex:1}.read-actions{width:100%}.read-actions button{flex:1}.card{gap:16px}}
+:host{display:block;color:inherit;font:inherit;color-scheme:light dark;--accent:#2f6551;--accent-hover:#24533f;--line:#425a481c;--muted:#68766d;--panel:var(--dsw-alias-background-l1,#fff);--soft:#f5f7f3;--tint:#eaf0e7;--focus:#3c806b80}
+*{box-sizing:border-box}[hidden]{display:none!important}h2,h3,p{margin:0}h2{font-size:18px;font-weight:650;letter-spacing:-.4px}h3{font-size:16px;font-weight:600;line-height:1.5;letter-spacing:-.2px}.card{display:grid;gap:20px}
+p,.small{font-size:12px;line-height:1.8;color:var(--muted)}.section,.output,.connection{border:1px solid var(--line);border-radius:20px;padding:24px;background:var(--panel);box-shadow:0 2px 5px #23392b03}
+.row,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.toolbar{justify-content:space-between}.stack{display:grid;gap:16px}.field{display:grid;gap:8px;flex:1;min-width:180px;font-size:12px;color:var(--muted)}.field input,.field select{width:100%;color:var(--ink,inherit)}
+input,select,button,a.action{font:inherit;font-size:13px;line-height:1.5;border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--panel);color:inherit;max-width:100%;min-height:44px}
+button,a.action{cursor:pointer;text-decoration:none;text-align:center;font-weight:500;touch-action:manipulation;transition:background .16s,border-color .16s,box-shadow .16s,transform .16s}button:disabled{opacity:.45;cursor:default}button:not(:disabled):active,a.action:active{transform:translateY(1px)}
+button.primary,a.primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 2px 4px #18372810}button.quiet{background:transparent;border-color:transparent;color:var(--muted)}
+@media(hover:hover){button:not(:disabled):hover,a.action:hover{background:var(--soft);border-color:#47775a50}button.primary:not(:disabled):hover,a.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}summary:hover{color:var(--accent)}}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:3px}input[type=checkbox]{width:18px;height:18px;min-height:18px;accent-color:var(--accent);flex:none;margin:0}.check{display:flex;align-items:center;gap:9px;font-size:13px;min-height:44px}
+.muted{color:var(--muted)}.badge{font-size:11px;line-height:1.5;border-radius:20px;padding:4px 9px;background:var(--soft);color:var(--muted);font-variant-numeric:tabular-nums}.warning{background:#bb802510;color:#8b601f;border-radius:10px;padding:12px 14px}.danger{color:#b4413b}
+details>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;font-size:13px;padding:13px 0;min-height:46px;line-height:1.6;list-style:none;transition:color .16s}summary::-webkit-details-marker{display:none}summary::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);flex:none;margin-right:4px;opacity:.55;transition:transform .18s}details[open]>summary::after{transform:rotate(45deg)}details[open]>summary{margin-bottom:12px}
+.output{background:linear-gradient(115deg,#edf2e9,#f6f8f2);border-color:#3f714526;padding:26px 28px 14px;display:grid;gap:16px}.output h2{font-size:20px;letter-spacing:-.5px}.output .stack{gap:7px}.output .row{gap:8px}.output-kicker{font-size:10px;letter-spacing:.14em;color:var(--accent);font-weight:600}.output .toolbar{gap:20px}.output-note{font-size:12px}.feed{width:100%;font-family:ui-monospace,monospace;font-size:12px}.link-details{border-top:1px solid var(--line);color:var(--muted)}.qr{display:inline-block;padding:10px;background:white;border-radius:12px;margin:16px 0 8px}.qr svg{width:190px;height:190px;display:block}
+.games-section>p{margin-top:7px}.chooser{margin-top:18px;padding:16px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}.chooser input{width:100%}.chooser .toolbar{gap:8px;margin-bottom:12px}.chooser .toolbar input{flex:1;min-width:100px}.catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:320px;overflow:auto;scroll-padding:4px}.catalog button{text-align:left;display:flex;align-items:center;justify-content:space-between;gap:8px}.catalog button[data-added=true]{background:var(--tint);color:var(--accent);opacity:.8}.catalog-mark{font-size:12px;white-space:nowrap}.catalog p{grid-column:1/-1}
+.games{display:grid;gap:12px;margin-top:22px}.game{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:var(--panel)}.game-head{gap:12px;padding:0 0 13px}.game-heading{min-width:0}.game-summary{margin-top:4px;font-size:12px}.health{display:inline-flex;align-items:center;gap:6px;font-size:11px;white-space:nowrap;color:var(--muted)}.health::before{content:'';width:5px;height:5px;border-radius:50%;background:#6b9479}.health[data-tone=pending]::before{background:#b99b62}.health[data-tone=partial]::before{background:#c2964b}
+.game .row{margin:12px 0}.activity-details,.game-settings{border-top:1px solid var(--line)}.activity-details>summary{font-weight:500}.game-settings>summary{color:var(--muted);font-size:12px}.game-settings:not([open])>summary{padding-bottom:2px;min-height:38px}.source-settings{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-top:16px}.source-settings>summary{font-size:12px;color:var(--muted)}.source-settings p{overflow-wrap:anywhere}.game-remove{display:flex;justify-content:flex-end;margin-top:8px}.game-remove button{font-size:12px}
+.activity-body>p{margin:8px 0}.activity-body>.row:first-child{margin-top:0}.items{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:12px;scroll-padding:8px;scrollbar-width:thin;scrollbar-color:#81968650 transparent}.item{display:flex;align-items:flex-start;gap:12px;padding:14px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .14s}.item:hover{background:var(--soft)}.item:last-child{border-bottom:0}.item input{margin-top:3px}.item-body{flex:1;min-width:0}.item-title{display:block;font-size:13px;line-height:1.6;overflow-wrap:anywhere}.item-meta{display:block;font-size:11px;color:var(--muted);margin-top:5px;line-height:1.8}.item.off{opacity:.55}.empty{padding:30px 16px;text-align:center;font-size:13px;color:var(--muted);line-height:1.9}
+.status{font-size:12px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere;padding:0 4px}.status:empty{display:none}.error{color:#b4413b}.savebar{position:sticky;bottom:max(14px,env(safe-area-inset-bottom));z-index:2;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:16px 20px;box-shadow:0 8px 30px #23392b0c;transition:border-color .2s,box-shadow .2s}.savebar[data-dirty=true]{border-color:#38745760;box-shadow:0 8px 30px #23392b14}.savebar strong{font-size:13px;font-weight:550}.savebar p{margin-top:4px;font-size:11px}.savebar[data-dirty=true] strong{color:var(--accent)}.read-actions{display:flex;align-items:center;gap:8px}.defaults{padding:7px 22px}.defaults[open]{padding-bottom:22px}.defaults>summary{font-size:12px;color:var(--muted)}.defaults .row{margin:12px 0}.advanced{padding:0 4px;color:var(--muted)}.advanced>summary{font-size:12px}.advanced .row{margin-top:14px}.manual-copy{width:100%}
+.activity-group{border-bottom:1px solid var(--line)}.activity-group:last-child{border-bottom:0}.activity-group>summary{padding:14px;background:var(--soft);font-size:12px;font-weight:600}.activity-group[open]>summary{margin-bottom:0}.group-children{margin-left:14px;border-left:2px solid var(--line)}.group-actions{display:flex;gap:6px;padding:6px 10px}.group-actions button{font-size:11px;padding:8px 10px;min-height:40px}.list-actions button{font-size:12px}.list-count{font-size:11px}
+@media(prefers-color-scheme:dark){:host{--accent:#91bea4;--accent-hover:#a8ceb7;--line:#bdd2c41c;--muted:#a3b2a7;--panel:var(--dsw-alias-background-l1,#1e2723);--soft:#242f29;--tint:#2c4034;--focus:#91bea480}.output{background:linear-gradient(115deg,#2b3c2e,#243128);border-color:#91bea42e}button.primary,a.primary{color:#17271e}.warning{color:#dfb575}.danger,.error{color:#f0998f}.savebar[data-dirty=true]{border-color:#91bea460}.health::before{background:#91bea4}.health[data-tone=partial]::before,.health[data-tone=pending]::before{background:#d8b16e}}
+@media(max-width:600px){.section,.connection{padding:18px;border-radius:16px}.output{padding:22px 20px 10px;border-radius:18px}.output .toolbar{display:grid;gap:18px}.output .row{flex-wrap:wrap}.output .row>a,.output .row>button{flex:1;white-space:nowrap;padding-inline:10px;font-size:12px}.output h2{font-size:20px}.card{gap:16px}.games{margin-top:18px}.game{padding:16px}.game-head{align-items:flex-start;gap:6px}.health{font-size:10px;padding-top:4px}.game-heading{flex:1;min-width:120px}.game h3{font-size:15px}.game-summary{font-size:11px}.catalog{grid-template-columns:1fr}.field{min-width:100%}input,select{font-size:16px}select{padding:11px 10px}.row{gap:10px}.savebar{bottom:max(10px,env(safe-area-inset-bottom));padding:14px 16px}.savebar .toolbar{gap:12px;flex-wrap:nowrap}.savebar p{max-width:180px}.savebar[data-dirty=false] p{display:none}.read-actions{flex:none}.read-actions .primary{white-space:nowrap}.defaults{padding:5px 18px}.defaults[open]{padding-bottom:18px}.items{max-height:420px}.group-children{margin-left:8px}.item{padding:12px 10px;gap:10px}.game-remove{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;scroll-behavior:auto!important}}
 `;
 const modeLabels={range:'完整活动时段',end:'仅显示结束时间',milestones:'开始和结束两个时间点'};
 const encodeCode=binding=>btoa(JSON.stringify(binding)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -44,25 +53,28 @@ export function mountSubscriptionSettings(host,options={}) {
   const root=host.shadowRoot || host.attachShadow({mode:'open'}),document=host.ownerDocument;
   root.innerHTML='<style>'+GCS_STYLE+'</style><section class="card"></section>';
   const card=root.querySelector('.card');let alive=true,busy=false,dirty=false,catalog=[],binding=null,revision=0,lastView=null;
-  const choices=new Map(),itemCache=new Map(),openGames=new Set(),activityFilters=new Map(),groupOpen=new Map();
+  const choices=new Map(),itemCache=new Map(),openGames=new Set(),activityFilters=new Map(),groupOpen=new Map(),openSettings=new Set(),openSources=new Set();
   const node=(tag,text,attributes={})=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;for(const [k,v]of Object.entries(attributes))el.setAttribute(k,v);return el;};
   const append=(parent,...children)=>{parent.append(...children);return parent;};
   const row=(...children)=>append(node('div',undefined,{class:'row'}),...children);
   const input=(type,label,value='')=>{const el=node('input',undefined,{type,'aria-label':label});el.value=value;return el;};
   const field=(label,element)=>append(node('label',undefined,{class:'field'}),node('span',label),element);
-  const button=(label,fn,primary=false)=>{const el=node('button',label,{type:'button',...(primary?{class:'primary'}:{})});el.addEventListener('click',()=>void run(fn));return el;};
+  const button=(label,fn,primary=false,blocking=true)=>{const el=node('button',label,{type:'button',...(primary?{class:'primary'}:{})});el.addEventListener('click',()=>{if(busy||!alive||el.disabled)return;if(blocking)void run(fn);else fn();});return el;};
+  const localButton=(label,fn,primary=false)=>button(label,fn,primary,false);
   const select=(label,entries,value,change)=>{const el=node('select',undefined,{'aria-label':label});for(const [v,t]of entries)el.append(node('option',t,{value:v}));el.value=value;el.addEventListener('change',()=>change(el.value));return el;};
   const status=node('div','正在读取设置…',{class:'status',role:'status','aria-live':'polite'});
-  async function run(fn){if(busy||!alive)return;busy=true;setDisabled(true);status.textContent='处理中…';status.classList.remove('error');try{await fn();}catch(error){status.textContent=error.message||'操作失败';status.classList.add('error');}finally{busy=false;if(alive){setDisabled(false);retry.hidden=!status.classList.contains('error')||!!lastView;}}}
-  function setDisabled(value){for(const el of root.querySelectorAll('button,input,select'))el.disabled=value||el.dataset.disabled==='true';server.disabled=value||!!binding;}
+  function captureFocus(){const el=root.activeElement;return el?{el,key:el.dataset.focus,label:el.getAttribute('aria-label')}:null;}
+  function restoreFocus(saved){if(!saved)return;const el=saved.el.isConnected?saved.el:[...root.querySelectorAll('[data-focus],[aria-label]')].find(el=>saved.key?el.dataset.focus===saved.key:saved.label&&el.getAttribute('aria-label')===saved.label);if(el&&!el.disabled)el.focus({preventScroll:true});}
+  async function run(fn){if(busy||!alive)return;const focused=captureFocus();busy=true;setDisabled(true);card.setAttribute('aria-busy','true');status.textContent='处理中…';status.classList.remove('error');try{await fn();}catch(error){status.textContent=error.message||'操作失败';status.classList.add('error');}finally{busy=false;if(alive){setDisabled(false);card.removeAttribute('aria-busy');if(!root.activeElement)restoreFocus(focused);retry.hidden=!status.classList.contains('error')||!!lastView;}}}
+  function setDisabled(value){for(const el of root.querySelectorAll('button,input,select'))el.disabled=value||el.dataset.disabled==='true';server.disabled=value||!!binding;saveButton.disabled=value||!!binding&&!dirty;savebar.dataset.dirty=String(dirty);}
   const retry=button('重试载入设置',async()=>{if(binding)await loadBinding();else await connect();});retry.hidden=true;
   const server=input('url','订阅服务地址',options.serverURL||'http://127.0.0.1:8787');
   const createKey=input('password','创建码');createKey.autocomplete='off';
   const createKeyField=field('创建码',createKey),management=input('password','管理码');management.autocomplete='off';
   const connection=node('div',undefined,{class:'connection stack'}),serviceDetails=node('details');
-  const attach=node('details');attach.open=true;
+  const attach=node('details');
   append(attach,node('summary','恢复已有订阅'),node('p','换浏览器或设备时，粘贴管理码即可找回原来的链接和关注列表。'),row(field('管理码',management),button('绑定订阅',attachBinding)));
-  append(serviceDetails,node('summary','服务连接'),row(field('订阅服务地址',server),button('连接服务',connect)));
+  append(serviceDetails,node('summary','高级 · 服务连接'),row(field('订阅服务地址',server),button('连接服务',connect)));
   append(connection,node('h2','开始使用'),node('p','先添加游戏，再用创建码生成订阅。已有订阅可以直接恢复。'),attach,createKeyField,serviceDetails);
 
   const editor=node('div',undefined,{class:'stack'});editor.hidden=true;
@@ -70,37 +82,40 @@ export function mountSubscriptionSettings(host,options={}) {
   const mode=select('默认日程显示',Object.entries(modeLabels),'range',()=>{markDirty();renderGames();});
   const gacha=input('checkbox','默认订阅卡池'),event=input('checkbox','默认订阅活动');gacha.checked=event.checked=true;
   for(const el of [gacha,event])el.addEventListener('change',()=>{markDirty();renderGames();});name.addEventListener('input',markDirty);
-  const defaults=node('details',undefined,{class:'section'});
+  const defaults=node('details',undefined,{class:'section defaults'});
   append(defaults,node('summary','日历名称与默认显示'),row(field('日历名称',name),field('默认日程显示',mode)),row(append(node('label',undefined,{class:'check'}),gacha,node('span','卡池')),append(node('label',undefined,{class:'check'}),event,node('span','活动'))),node('p','这些是默认设置，每款游戏还可以单独调整。仅结束时间会在截止时刻显示一条日程，不自动设置提醒。'));
 
   const output=node('section',undefined,{class:'output'});output.hidden=true;
   const eventCount=node('p'),feed=input('text','订阅链接');feed.readOnly=true;feed.className='feed';
-  const subscribe=node('a','在苹果日历中订阅',{class:'action primary'});
+  const subscribe=node('a','添加到苹果日历',{class:'action primary'});
   const copyFeed=button('复制订阅链接',async()=>{await copy(feed.value);status.textContent='订阅链接已复制，调整设置后仍使用这一条链接';});
   const qrDetails=node('details',undefined,{class:'link-details'}),qr=node('div',undefined,{class:'qr'}),environment=node('p');
   const qrHint=node('p','在电脑上打开此页时，用 iPhone 相机扫描二维码。');
-  append(qrDetails,node('summary','查看链接与扫码二维码'),feed,row(qr),qrHint);
-  append(output,append(node('div',undefined,{class:'toolbar'}),append(node('div',undefined,{class:'stack'}),node('h2','你的订阅链接'),eventCount),row(subscribe,copyFeed)),environment,qrDetails);
+  append(qrDetails,node('summary','扫码订阅与查看链接'),feed,row(qr),qrHint);
+  append(output,append(node('div',undefined,{class:'toolbar'}),append(node('div',undefined,{class:'stack'}),node('span','一条链接，持续更新',{class:'output-kicker'}),node('h2','你的日历，准备好了'),eventCount),row(subscribe,copyFeed)),environment,qrDetails);
 
-  const gamesSection=node('section',undefined,{class:'section'}),count=node('span','',{class:'badge'}),gamesList=node('div',undefined,{class:'games'});
+  const gamesSection=node('section',undefined,{class:'section games-section'}),count=node('span','',{class:'badge'}),gamesList=node('div',undefined,{class:'games'});
   const chooser=node('div',undefined,{class:'chooser'});chooser.hidden=true;
   const search=input('search','搜索游戏');search.placeholder='搜索游戏名称或区服';
   const catalogList=node('div',undefined,{class:'catalog'});
   search.addEventListener('input',renderCatalog);
-  const addButton=button('＋ 添加游戏',()=>{chooser.hidden=!chooser.hidden;addButton.setAttribute('aria-expanded',String(!chooser.hidden));if(!chooser.hidden){renderCatalog();search.focus();}status.textContent='选择想关注的游戏，保存后加入订阅';},true);addButton.setAttribute('aria-expanded','false');
-  append(chooser,search,catalogList);
-  append(gamesSection,append(node('div',undefined,{class:'toolbar'}),row(node('h2','关注的游戏'),count),addButton),node('p','展开“选择具体活动”，逐项决定哪些内容出现在日历里。'),chooser,gamesList);
+  const addButton=localButton('＋ 添加游戏',()=>{chooser.hidden=!chooser.hidden;addButton.setAttribute('aria-expanded',String(!chooser.hidden));if(!chooser.hidden){renderCatalog();search.focus();}},true);addButton.setAttribute('aria-expanded','false');
+  const closeChooser=localButton('完成',()=>{chooser.hidden=true;addButton.setAttribute('aria-expanded','false');addButton.focus();});closeChooser.className='quiet';
+  append(chooser,append(node('div',undefined,{class:'toolbar'}),search,closeChooser),catalogList);
+  append(gamesSection,append(node('div',undefined,{class:'toolbar'}),row(node('h2','关注的游戏'),count),addButton),node('p','选择想看的活动，也可以为每款游戏单独调整显示方式。'),chooser,gamesList);
   const saveButton=button('创建订阅',save,true),dirtyLabel=node('strong','设置已同步'),saveHint=node('p','保存后会更新原链接，手机在下次刷新时获取更改。');
   const reload=button('重新读取',async()=>{if(dirty&&!document.defaultView.confirm('尚有未保存的修改，重新读取将放弃这些修改。是否继续？'))return;await loadBinding();});
-  const savebar=append(node('div',undefined,{class:'savebar'}),append(node('div',undefined,{class:'toolbar'}),append(node('div'),dirtyLabel,saveHint),append(node('div',undefined,{class:'read-actions'}),reload,saveButton)));
-  append(editor,defaults,gamesSection,savebar);
+  reload.className='quiet';
+  const savebar=append(node('div',undefined,{class:'savebar'}),append(node('div',undefined,{class:'toolbar'}),append(node('div'),dirtyLabel,saveHint),append(node('div',undefined,{class:'read-actions'}),saveButton)));
+  append(editor,gamesSection,defaults,savebar);
   const advanced=node('details',undefined,{class:'advanced'});advanced.hidden=true;
   const detach=button('解除本机绑定',async()=>{if(dirty&&!document.defaultView.confirm('解除绑定会放弃未保存的修改，线上订阅仍保留。是否继续？'))return;await options.saveBinding?.(null);binding=null;lastView=null;revision=0;itemCache.clear();choices.clear();dirty=false;output.hidden=advanced.hidden=true;connection.hidden=false;setDisabled(false);await connect();status.textContent='已解除本机绑定，线上订阅仍保留';});
   const deleteButton=button('删除线上订阅',async()=>{if(!binding)throw Error('请先读取订阅');if(!document.defaultView.confirm('删除后，所有设备上的这条订阅链接都将失效。是否继续？'))return;await api('/api/subscriptions/'+binding.id,{method:'DELETE'});await options.saveBinding?.(null);binding=null;lastView=null;revision=0;itemCache.clear();choices.clear();dirty=false;output.hidden=advanced.hidden=true;connection.hidden=false;await connect();status.textContent='线上订阅已删除';});deleteButton.className='danger';
-  append(advanced,node('summary','跨设备管理与高级操作'),node('p','管理码可以修改订阅，请只保留给自己。解除本机绑定不会删除日历。'),row(button('复制管理码',async()=>{await copy(encodeCode(binding));status.textContent='管理码已复制，可在另一台设备上恢复此订阅';}),detach,deleteButton));
+  const serviceAddress=node('p','',{class:'service-address'});
+  append(advanced,node('summary','跨设备管理与高级操作'),node('p','管理码可以修改订阅，请只保留给自己。解除本机绑定不会删除日历。'),serviceAddress,row(button('复制管理码',async()=>{await copy(encodeCode(binding));status.textContent='管理码已复制，可在另一台设备上恢复此订阅';}),reload,detach,deleteButton));
   const manualCopy=input('text','手动复制内容');manualCopy.hidden=true;manualCopy.readOnly=true;manualCopy.className='manual-copy';
-  append(card,output,connection,status,retry,editor,advanced,manualCopy);
-  function markDirty(){dirty=true;dirtyLabel.textContent='有未保存的更改';status.textContent='调整尚未保存，订阅内容暂时保持原样';status.classList.remove('error');}
+  append(card,output,connection,editor,status,retry,advanced,manualCopy);
+  function markDirty(){dirty=true;dirtyLabel.textContent='有更改待保存';saveHint.textContent='保存到同一条订阅，日历下次刷新时更新。';setDisabled(busy);status.textContent='';status.classList.remove('error');}
   async function copy(text){try{await document.defaultView.navigator.clipboard.writeText(text);}catch{manualCopy.hidden=false;manualCopy.value=text;manualCopy.focus();manualCopy.select();throw Error('无法自动复制，内容已选中，请手动复制');}}
   async function request(origin,path,init={}){const response=await fetch(origin+path,{...init,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Accept:'application/json',...(init.body?{'Content-Type':'application/json'}:{}),...init.headers}});const body=await response.json();if(!response.ok)throw Error(body.error||`服务返回 HTTP ${response.status}`);return body;}
   function api(path,init={}){const origin=normalizeServiceURL(server.value);if(binding&&origin!==binding.server)throw Error('请先解除绑定再切换服务');return request(origin,path,{...init,headers:{...init.headers,...(binding?{Authorization:'Bearer '+binding.editToken}:{})}});}
@@ -110,26 +125,57 @@ export function mountSubscriptionSettings(host,options={}) {
   async function loadBinding(){if(!binding)throw Error('请先创建订阅，或使用管理码恢复');await options.authorize?.(binding.server);await loadCatalog();const result=await api('/api/subscriptions/'+binding.id);applyView(result);await reloadOpenItems();status.textContent='已自动载入订阅，可以直接调整游戏和活动';}
   const choiceFor=id=>({id,gachaSource:'',eventSource:'',mode:'inherit',kinds:null,selection:'all',excludedItems:[],includedItems:[]});
   function applyPreferences(value){name.value=value.name;mode.value=value.mode;gacha.checked=value.kinds.includes('gacha');event.checked=value.kinds.includes('event');choices.clear();for(const choice of value.games)if(catalog.some(g=>g.id===choice.id))choices.set(choice.id,{...choiceFor(choice.id),...choice});renderGames();renderCatalog();}
-  function renderCatalog(){catalogList.replaceChildren();const query=search.value.trim().toLowerCase();const matches=catalog.filter(g=>!query||g.name.toLowerCase().includes(query)||g.id.includes(query));for(const game of matches){const added=choices.has(game.id);const add=button(game.name+(added?' · 已添加':' ＋'),()=>{if(!choices.has(game.id)){choices.set(game.id,choiceFor(game.id));markDirty();renderGames();renderCatalog();status.textContent=`已添加${game.name}，保存后生效`;}});add.dataset.added=String(added);add.dataset.disabled=String(added);add.disabled=busy||added;catalogList.append(add);}if(!matches.length)catalogList.append(node('p','没有找到这款游戏或区服'));}
+  function renderCatalog(){const scroll=catalogList.scrollTop;catalogList.replaceChildren();const query=search.value.trim().toLowerCase();const matches=catalog.filter(g=>!query||g.name.toLowerCase().includes(query)||g.id.includes(query));for(const game of matches){const added=choices.has(game.id);const add=localButton(undefined,()=>{if(!choices.has(game.id)){choices.set(game.id,choiceFor(game.id));markDirty();renderGames();renderCatalog();search.focus({preventScroll:true});status.textContent=`已添加${game.name}，保存后生效`;}});append(add,node('span',game.name),node('span',added?'已添加':'＋',{class:'catalog-mark'}));add.dataset.added=String(added);add.dataset.disabled=String(added);add.disabled=busy||added;catalogList.append(add);}if(!matches.length)catalogList.append(node('p','没有找到这款游戏或区服'));catalogList.scrollTop=scroll;}
   function currentKinds(choice){return choice.kinds??[...(gacha.checked?['gacha']:[]),...(event.checked?['event']:[])];}
   function isIncluded(choice,item){return choice.selection==='selected'?choice.includedItems.includes(item.uid):!choice.excludedItems.includes(item.uid);}
   function setIncluded(choice,item,included){const key=choice.selection==='selected'?'includedItems':'excludedItems',set=new Set(choice[key]);if(included===(key==='includedItems'))set.add(item.uid);else set.delete(item.uid);choice[key]=[...set];}
   function matchesSaved(choice){const saved=lastView?.preferences.games.find(g=>g.id===choice.id);return saved&&saved.gachaSource===choice.gachaSource&&saved.eventSource===choice.eventSource;}
-  function renderGames(){gamesList.replaceChildren();count.textContent=`${choices.size} 款`;for(const choice of choices.values()){
-    const game=catalog.find(g=>g.id===choice.id);if(!game)continue;
-    const block=node('article',undefined,{class:'game'}),source=lastView?.sources.find(s=>s.id===game.id);
-    const remove=button('移除',()=>{choices.delete(game.id);openGames.delete(game.id);markDirty();renderGames();renderCatalog();});remove.setAttribute('aria-label','移除 '+game.name);
-    append(block,append(node('div',undefined,{class:'toolbar game-head'}),append(node('div'),node('h3',game.name),node('p',source?`${source.health}${source.checkedAt?' · 更新于 '+new Date(source.checkedAt).toLocaleString():''}`:'保存后获取日程',{class:'health'})),remove));
-    const gameMode=select(game.name+' 日程显示',[['inherit','跟随默认 · '+modeLabels[mode.value]],...Object.entries(modeLabels)],choice.mode,v=>{choice.mode=v;markDirty();renderGames();});
-    const content=select(game.name+' 订阅内容',[['inherit','跟随默认内容'],['both','卡池与活动'],['gacha','仅卡池'],['event','仅活动'],['none','暂停该游戏日程']],choice.kinds===null?'inherit':choice.kinds.length===2?'both':choice.kinds[0]||'none',v=>{choice.kinds=v==='inherit'?null:v==='both'?['gacha','event']:v==='none'?[]:[v];markDirty();renderGames();});
-    append(block,row(field('日程显示',gameMode),field('订阅内容',content)));
-    const detail=node('details',undefined,{class:'activity-details'});detail.open=openGames.has(game.id);append(detail,node('summary','选择具体活动与卡池'));const body=node('div');detail.append(body);
-    detail.addEventListener('toggle',()=>{if(!alive||!detail.isConnected)return;if(detail.open){openGames.add(game.id);if(!itemCache.has(game.id)&&matchesSaved(choice))void run(async()=>{await loadItems(game.id);});}else openGames.delete(game.id);});
-    block.append(detail);renderItems(body,game,choice);
-    const sources=node('details',undefined,{class:'source-settings'});append(sources,node('summary','调整数据来源'));
-    const sourceRow=row();for(const [key,label,standard,alternates]of [['gachaSource','卡池来源',game.source,game.altSources],['eventSource','活动来源',game.eventSource,game.eventAltSources]])sourceRow.append(field(label,select(game.name+' '+label,[['',standard||'未配置'],...alternates.map(a=>[a.value,a.label])],choice[key],v=>{choice[key]=v;choice.selection='all';choice.excludedItems=[];choice.includedItems=[];itemCache.delete(game.id);markDirty();renderGames();status.textContent='来源已更改，保存后读取新来源；原活动选择已清空，新活动默认加入';})));
-    append(sources,sourceRow,node('p','来源切换后会重新获取日程，原来源的活动勾选会清空。'));block.append(sources);gamesList.append(block);
-  }if(!choices.size)gamesList.append(node('div','还没有关注的游戏。点击“添加游戏”，选几款开始吧。',{class:'empty'}));setDisabled(busy);}
+  function renderGames(){
+    const focused=gamesList.contains(root.activeElement)?captureFocus():null;
+    const scrolls=new Map([...gamesList.querySelectorAll('.game')].map(el=>[el.dataset.game,el.querySelector('.items')?.scrollTop||0]));
+    for(const el of gamesList.querySelectorAll('.activity-group'))groupOpen.set(el.dataset.group,el.open);
+    // Native toggle events are queued. Read the DOM too, so a quick selection
+    // immediately after opening a section cannot collapse it during a redraw.
+    for(const block of gamesList.querySelectorAll('.game'))if(choices.has(block.dataset.game))for(const [selector,opened]of [['.activity-details',openGames],['.game-settings',openSettings],['.source-settings',openSources]]){if(block.querySelector(selector)?.open)opened.add(block.dataset.game);else opened.delete(block.dataset.game);}
+    gamesList.replaceChildren();count.textContent=`${choices.size} 款`;
+    for(const choice of choices.values()){
+      const game=catalog.find(g=>g.id===choice.id);if(!game)continue;
+      const block=node('article',undefined,{class:'game','data-game':game.id}),source=lastView?.sources.find(s=>s.id===game.id);
+      const kinds=currentKinds(choice),effectiveMode=choice.mode==='inherit'?mode.value:choice.mode;
+      const kindLabel=kinds.length===2?'卡池与活动':kinds[0]==='gacha'?'仅卡池':kinds[0]==='event'?'仅活动':'已暂停';
+      const modeLabel={range:'完整时段',end:'仅结束时间',milestones:'开始与结束'}[effectiveMode];
+      const healthLabel=!source?'保存后更新':!source.checkedAt?'等待更新':source.health==='已更新'?'已更新':source.health.startsWith('抓取失败')?'更新遇到问题':'部分信息待补全';
+      const health=node('span',healthLabel,{class:'health','data-tone':!source?.checkedAt?'pending':source.health==='已更新'?'ok':'partial'});
+      append(block,append(node('div',undefined,{class:'toolbar game-head'}),append(node('div',undefined,{class:'game-heading'}),node('h3',game.name),node('p',kindLabel+(kinds.length?' · '+modeLabel:''),{class:'game-summary'})),health));
+
+      const detail=node('details',undefined,{class:'activity-details'});detail.open=openGames.has(game.id);
+      append(detail,node('summary','选择具体活动与卡池',{'data-focus':'activities:'+game.id}));
+      const body=node('div',undefined,{class:'activity-body'});detail.append(body);
+      detail.addEventListener('toggle',()=>{if(!alive||!detail.isConnected)return;if(detail.open){openGames.add(game.id);if(!itemCache.has(game.id)&&matchesSaved(choice))void run(async()=>{await loadItems(game.id);});}else openGames.delete(game.id);});
+      block.append(detail);renderItems(body,game,choice);
+
+      const settings=node('details',undefined,{class:'game-settings'});settings.open=openSettings.has(game.id);
+      append(settings,node('summary','日程设置',{'data-focus':'settings:'+game.id}));
+      settings.addEventListener('toggle',()=>{if(settings.isConnected){if(settings.open)openSettings.add(game.id);else openSettings.delete(game.id);}});
+      const gameMode=select(game.name+' 日程显示',[['inherit','跟随默认 · '+modeLabels[mode.value]],...Object.entries(modeLabels)],choice.mode,v=>{choice.mode=v;markDirty();renderGames();});
+      const content=select(game.name+' 订阅内容',[['inherit','跟随默认内容'],['both','卡池与活动'],['gacha','仅卡池'],['event','仅活动'],['none','暂停该游戏日程']],choice.kinds===null?'inherit':choice.kinds.length===2?'both':choice.kinds[0]||'none',v=>{choice.kinds=v==='inherit'?null:v==='both'?['gacha','event']:v==='none'?[]:[v];markDirty();renderGames();});
+      settings.append(row(field('日程显示',gameMode),field('订阅内容',content)));
+
+      const sources=node('details',undefined,{class:'source-settings'});sources.open=openSources.has(game.id);
+      append(sources,node('summary','高级 · 数据来源与诊断',{'data-focus':'sources:'+game.id}));
+      sources.addEventListener('toggle',()=>{if(sources.isConnected){if(sources.open)openSources.add(game.id);else openSources.delete(game.id);}});
+      append(sources,node('p',source?.health||'保存后获取日程'),node('p',source?.checkedAt?'最近检查：'+new Date(source.checkedAt).toLocaleString():'尚未完成首次更新'));
+      const sourceRow=row();
+      for(const [key,label,standard,alternates]of [['gachaSource','卡池来源',game.source,game.altSources],['eventSource','活动来源',game.eventSource,game.eventAltSources]])sourceRow.append(field(label,select(game.name+' '+label,[['',standard||'未配置'],...alternates.map(a=>[a.value,a.label])],choice[key],v=>{choice[key]=v;choice.selection='all';choice.excludedItems=[];choice.includedItems=[];itemCache.delete(game.id);markDirty();renderGames();status.textContent='来源已更改，保存后读取新来源；原活动选择已清空，新活动默认加入';})));
+      append(sources,sourceRow,node('p','来源切换后会重新获取日程，原来源的活动勾选会清空。'));
+      const remove=localButton('移除这款游戏',()=>{choices.delete(game.id);openGames.delete(game.id);openSettings.delete(game.id);openSources.delete(game.id);markDirty();renderGames();renderCatalog();addButton.focus({preventScroll:true});});remove.setAttribute('aria-label','移除 '+game.name);remove.className='quiet';
+      append(settings,sources,append(node('div',undefined,{class:'game-remove'}),remove));
+      append(block,settings);gamesList.append(block);
+      const list=block.querySelector('.items');if(list)list.scrollTop=scrolls.get(game.id)||0;
+    }
+    if(!choices.size)gamesList.append(node('div','还没有关注的游戏。添加几款，让日历从这里开始。',{class:'empty'}));
+    setDisabled(busy);restoreFocus(focused);
+  }
   async function loadItems(id,refreshSummary=true){
     const [data,summary]=await Promise.all([api('/api/subscriptions/'+binding.id+'/items?game='+encodeURIComponent(id)),refreshSummary?api('/api/subscriptions/'+binding.id):null]);
     if(summary){
@@ -152,21 +198,24 @@ export function mountSubscriptionSettings(host,options={}) {
     const filter=activityFilters.get(game.id)||{query:'',time:'current'};activityFilters.set(game.id,filter);
     const find=input('search',game.name+' 搜索活动',filter.query);find.placeholder='搜索活动或卡池';
     const when=select(game.name+' 活动时间范围',[['current','进行中与即将开始'],['all','全部（含近 30 天已结束）']],filter.time,v=>{filter.time=v;draw();});
-    const selectionCount=node('p'),list=node('div',undefined,{class:'items'});
+    const selectionCount=node('p','',{class:'list-count'}),list=node('div',undefined,{class:'items'});
     const visible=()=>data.items.filter(item=>(filter.time==='all'||item.endTs>=Date.now())&&(!filter.query||(item.title+' '+(item.group?.title||'')).toLowerCase().includes(filter.query.toLowerCase()))).sort((a,b)=>a.endTs-b.endTs||a.uid.localeCompare(b.uid));
     const batch=included=>{for(const item of visible())if(currentKinds(choice).includes(item.side))setIncluded(choice,item,included);markDirty();draw();};
-    append(body,row(field('查找日程',find),field('时间范围',when)),row(button('全选当前列表',()=>batch(true)),button('取消当前列表',()=>batch(false))),selectionCount,list,node('p','时间按当前设备时区显示；已结束的日程保留 30 天供日历同步。'));
+    const listActions=row(localButton('全选当前列表',()=>batch(true)),localButton('取消当前列表',()=>batch(false)));listActions.classList.add('list-actions');
+    append(body,row(field('查找日程',find),field('时间范围',when)),listActions,selectionCount,list,node('p','时间按当前设备时区显示；已结束的日程保留 30 天供日历同步。'));
     find.addEventListener('input',()=>{filter.query=find.value.trim();draw();});
     const date=ts=>new Date(ts).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
     const groupSummaries=[];
     function updateCount(){const chosen=data.items.filter(i=>currentKinds(choice).includes(i.side)&&isIncluded(choice,i)).length;selectionCount.textContent=`已选择 ${chosen} / ${data.items.length} 条 · 当前列表 ${visible().length} 条`;for(const {summary,group}of groupSummaries){const selected=group.items.filter(i=>currentKinds(choice).includes(i.side)&&isIncluded(choice,i)).length;summary.textContent=`${group.kind==='version'?'版本 · ':group.kind==='announcement'?'公告 · ':''}${group.title} · ${selected} / ${group.items.length} 条`;}}
-    function draw(){list.replaceChildren();groupSummaries.length=0;const kinds=currentKinds(choice),items=visible();
+    function draw(){const scroll=list.scrollTop,focused=list.contains(root.activeElement)?captureFocus():null;for(const el of list.querySelectorAll('.activity-group'))groupOpen.set(el.dataset.group,el.open);list.replaceChildren();groupSummaries.length=0;const kinds=currentKinds(choice),items=visible();
       for(const group of groupCalendarItems(items)){
         const details=node('details',undefined,{class:'activity-group'}),summary=node('summary'),stateKey=game.id+'|'+group.key;
+        details.dataset.group=stateKey;
+        summary.dataset.focus='group:'+stateKey;
         details.open=groupOpen.get(stateKey)!==false;details.addEventListener('toggle',()=>{if(details.isConnected)groupOpen.set(stateKey,details.open);});
         groupSummaries.push({summary,group});details.append(summary);
         const selectGroup=included=>{for(const item of group.items)if(kinds.includes(item.side))setIncluded(choice,item,included);markDirty();draw();};
-        const selectAll=button('全选本组',()=>selectGroup(true)),selectNone=button('取消本组',()=>selectGroup(false));selectAll.setAttribute('aria-label',game.name+' 全选 '+group.title);selectNone.setAttribute('aria-label',game.name+' 取消 '+group.title);
+        const selectAll=localButton('全选本组',()=>selectGroup(true)),selectNone=localButton('取消本组',()=>selectGroup(false));selectAll.setAttribute('aria-label',game.name+' 全选 '+group.title);selectNone.setAttribute('aria-label',game.name+' 取消 '+group.title);
         details.append(append(node('div',undefined,{class:'group-actions'}),selectAll,selectNone));const children=node('div',undefined,{class:'group-children'});details.append(children);list.append(details);
       for(const item of group.items){const enabled=kinds.includes(item.side),check=input('checkbox',game.name+' 订阅 '+item.title);check.checked=enabled&&isIncluded(choice,item);check.dataset.disabled=String(!enabled);check.disabled=busy||!enabled;
         check.addEventListener('change',()=>{setIncluded(choice,item,check.checked);markDirty();updateCount();});
@@ -174,14 +223,14 @@ export function mountSubscriptionSettings(host,options={}) {
         const times=effectiveMode==='end'?'结束于 '+date(item.endTs):Number.isFinite(item.startTs)?date(item.startTs)+' — '+date(item.endTs):'开始时刻待定 · 结束于 '+date(item.endTs);
         const meta=[item.side==='gacha'?'卡池':'活动',times,item.endTs<Date.now()?'已结束':!Number.isFinite(item.startTs)?'仅提供结束提醒':item.startTs>Date.now()?'未开始':'进行中',!enabled?'该类型已关闭':'',item.stale?'沿用上次数据':''].filter(Boolean).join(' · ');
         children.append(append(node('label',undefined,{class:'item'+(!enabled?' off':'')}),check,append(node('span',undefined,{class:'item-body'}),node('span',item.title,{class:'item-title'}),node('span',meta,{class:'item-meta'}))));
-      }}updateCount();if(!items.length)list.append(node('div','当前范围没有日程。可以切换“全部”查看近期已结束的活动。',{class:'empty'}));
+      }}updateCount();if(!items.length)list.append(node('div','当前范围没有日程。可以切换“全部”查看近期已结束的活动。',{class:'empty'}));list.scrollTop=scroll;restoreFocus(focused);
     }draw();
   }
-  function applyView(result){lastView=result;revision=result.revision;itemCache.clear();dirty=false;applyPreferences(result.preferences);editor.hidden=false;output.hidden=advanced.hidden=false;connection.hidden=true;saveButton.textContent='保存设置';reload.hidden=false;dirtyLabel.textContent='设置已同步';renderOutput(result);}
+  function applyView(result){lastView=result;revision=result.revision;for(const [id,data]of itemCache)if(!result.preferences.games.some(game=>game.id===id&&game.profileKey===data.profileKey))itemCache.delete(id);dirty=false;applyPreferences(result.preferences);editor.hidden=false;output.hidden=advanced.hidden=false;connection.hidden=true;saveButton.textContent='保存设置';reload.hidden=false;dirtyLabel.textContent='所有设置已保存';saveHint.textContent='订阅链接保持不变，放心调整。';serviceAddress.textContent='当前服务：'+server.value;renderOutput(result);}
   function renderOutput(result){feed.value=result.feedURL;eventCount.textContent=`已关注 ${result.preferences.games.length} 款游戏 · 当前日程 ${result.events} 条`;
-    const local=isLocalSubscription(result),pending=result.sources.every(s=>!s.checkedAt);qr.replaceChildren();qr.hidden=subscribe.hidden=qrHint.hidden=local||pending;qr.parentElement.hidden=local||pending;qrDetails.querySelector('summary').textContent=local?'查看本机测试链接':'查看链接与扫码二维码';
+    const local=isLocalSubscription(result),pending=result.sources.every(s=>!s.checkedAt);qr.replaceChildren();qr.hidden=subscribe.hidden=qrHint.hidden=local||pending;qr.parentElement.hidden=local||pending;qrDetails.querySelector('summary').textContent=local?'查看本机测试链接':'扫码订阅与查看链接';output.querySelector('h2').textContent=local?'本机预览日历':pending?'正在准备你的日历':'你的日历，准备好了';
     subscribe.removeAttribute('href');if(!local&&!pending){subscribe.href=result.feedURL.replace(/^https?:/,'webcal:');const code=subscriptionQR(0,'M');code.addData(subscribe.href);code.make();qr.innerHTML=code.createSvgTag({cellSize:4,margin:4,scalable:true});}
-    environment.textContent=local?(result.demo?'当前是明确标记的测试数据，本机链接不能在 iPhone 订阅。':'本机验证链接不能在 iPhone 订阅。'):pending?'首次日程正在等待获取，完成后即可扫码订阅。':'链接保持不变，保存设置后，苹果日历会在下次刷新时更新。';environment.className=local||pending?'warning':'';
+    environment.textContent=local?(result.demo?'当前是明确标记的测试数据，本机链接不能在 iPhone 订阅。':'本机验证链接不能在 iPhone 订阅。'):pending?'首次日程正在等待获取，完成后即可扫码订阅。':'只需订阅一次。之后的调整，会在日历下次刷新时同步。';environment.className=local||pending?'warning':'output-note';
   }
   async function save(){const value={name:name.value.trim(),mode:mode.value,kinds:[...(gacha.checked?['gacha']:[]),...(event.checked?['event']:[])],games:[...choices.values()]};if(!value.games.length||!value.kinds.length)throw Error('请至少选择一款游戏和一种默认日程内容');
     const result=binding?await api('/api/subscriptions/'+binding.id,{method:'PUT',body:JSON.stringify({revision,preferences:value})}):await api('/api/subscriptions',{method:'POST',headers:{'X-Create-Key':createKey.value},body:JSON.stringify(value)});

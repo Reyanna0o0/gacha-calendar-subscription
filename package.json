@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/main.mjs",
     "test": "node --test test/*.test.mjs",
+    "test:settings": "node tools/test-settings-ui.mjs",
     "sync": "node tools/sync-clients.mjs",
     "build:cloudflare": "node tools/build-cloudflare.mjs",
     "build:pages": "node tools/build-pages.mjs",
