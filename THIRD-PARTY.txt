@@ -1,7 +1,18 @@
 gacha-calendar-core
-Source: https://github.com/EastMG/dsh-gacha-calendar
+Original author: EastMG
+Copyright (c) 2026 EastMG
+Upstream source: https://github.com/EastMG/dsh-gacha-calendar
+npm package: https://www.npmjs.com/package/gacha-calendar-core
+License: MIT; full original notice retained in vendor/CORE-LICENSE.txt
+
+This repository is the independently maintained subscription frontend and service by Reyanna0o0.
+The bundled vendor/core.mjs is a modified build from the following source branch:
+https://github.com/Reyanna0o0/dsh-gacha-calendar/tree/codex/calendar-announcement-coverage
+The calendar adaptation changes are contributed upstream in:
+https://github.com/EastMG/dsh-gacha-calendar/pull/5
 Pinned commit and SHA-256: vendor/provenance.json
-License: vendor/CORE-LICENSE.txt
+Core source changes are made in that fork and then built and imported here.
+The webpage, subscription management, ICS service and OCR host adapter are maintained in this repository.
 
 QR Code Generator for JavaScript, qrcode-generator 1.4.4
 Copyright (c) 2009 Kazuhiko Arase
