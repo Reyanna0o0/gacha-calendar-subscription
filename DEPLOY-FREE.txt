@@ -2,8 +2,9 @@
 2026-12-05
 
 公告抓取更新
-Actions 已加入 Tesseract 中文 OCR 和按图片 SHA-256 缓存的待核对结果；无新增付费 API
-原始识别结果保留为 image-text-review 工件，不自动批准日期；核对后维护 data/image-transcriptions.json
+Actions 使用标准 macos-15 免费运行器，安装固定版本 PP-OCRv4 并编译 Apple Vision 识别程序；无新增付费 API
+两套识别器逐项核对标题、段落和时间，匹配结果自动写入日历；歧义条目跳过，不需要人工批准每次版本更新
+按图片 SHA-256 缓存识别结果，image-text-evidence 工件保留 14 天；更换模型或规则时更新缓存版本，禁止沿用旧的批准状态
 Worker/Pages 只读取结构化日程，OCR 和抓取仍在 Node Actions 中运行
 更新复用原 D1；无需建库、执行表迁移或重建手机订阅
 

@@ -4,29 +4,38 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import manifest from '../data/image-transcriptions.json' with { type: 'json' };
+import { fileURLToPath } from 'node:url';
 import { fetchSource } from './transport.mjs';
+import { validateImageText } from './image-consensus.mjs';
 
 const execute = promisify(execFile);
 const dataDirectory = new URL('../data/', import.meta.url);
+const readerScript=fileURLToPath(new URL('../tools/read-image.py',import.meta.url));
+const cacheVersion=2;
 
-export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.data/image-text',runOCR,reviewed=manifest}={}) {
+export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.data/image-text',runOCR,reviewed=[]}={}) {
   const memory = new Map();
   async function ocr(bytes,signal) {
     if(runOCR)return runOCR(bytes,signal);
     const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'gacha-ocr-'));
     try {
       const input=path.join(temporary,'announcement');await fs.writeFile(input,bytes);
-      const args=[input,'stdout','-l','chi_sim','--psm','6'];
-      if(process.env.TESSDATA_PREFIX)args.push('--tessdata-dir',process.env.TESSDATA_PREFIX);
-      return (await execute('tesseract',args,{signal,timeout:45000,maxBuffer:1024*1024})).stdout;
+      const options={signal,timeout:120000,maxBuffer:2*1024*1024};
+      const results=await Promise.allSettled([
+        execute(process.env.OCR_PYTHON || 'python3',[readerScript,input],options),
+        execute(process.env.OCR_VISION_BINARY || path.resolve('.data/read-image-vision'),[input],options)
+      ]);
+      for(const result of results)if(result.status==='rejected')throw result.reason;
+      const primary=JSON.parse(results[0].value.stdout),secondary=JSON.parse(results[1].value.stdout);
+      return {...primary,passes:[primary.passes[0],secondary]};
     } finally {await fs.rm(temporary,{recursive:true,force:true});}
   }
-  return async function readImageText(input,{signal,referer}={}) {
+  return async function readImageText(input,{signal,referer,publishTime,title}={}) {
     const url=new URL(input);
     if(url.protocol!=='https:' || url.username || url.password || url.port || !url.hostname.endsWith('.tapimg.com'))throw new Error('图片来源不在允许范围');
     if(signal?.aborted)throw signal.reason || new Error('Aborted');
-    if(memory.has(url.href))return memory.get(url.href);
+    const memoryKey=JSON.stringify([url.href,publishTime,title]);
+    if(memory.has(memoryKey))return memory.get(memoryKey);
     const pending=(async()=>{
       const response=await fetchImage(url.href,{signal,referer});
       if(!response.ok || !/^image\//i.test(response.headers.get('content-type') || ''))throw new Error('公告图片下载失败');
@@ -39,17 +48,19 @@ export function createImageTextReader({fetchImage=fetchSource,cacheDirectory='.d
       const file=path.join(cacheDirectory,hash+'.json');
       let cached;
       try {cached=JSON.parse(await fs.readFile(file,'utf8'));} catch {}
+      if(cached?.cacheVersion!==cacheVersion)cached=null;
       if(cached?.error && Date.now()-Date.parse(cached.checkedAt)>86400000)cached=null;
       if(!cached) {
-        let text='',error='';
-        try {text=String(await ocr(bytes,signal));} catch(e) {if(signal?.aborted)throw e;error='图片文字识别失败';}
-        cached={url:url.href,source:referer || '',sha256:hash,text,verified:false,checkedAt:new Date().toISOString(),...(error?{error}:{})};
-        // 原始 OCR 只进待核对工件；识别错的年份、冒号、标题不能成为订阅数据。
+        let observation=null,error='';
+        try {observation=await ocr(bytes,signal);} catch(e) {if(signal?.aborted)throw e;error='图片文字识别失败';}
+        cached={cacheVersion,url:url.href,source:referer || '',sha256:hash,observation,checkedAt:new Date().toISOString(),...(error?{error}:{})};
+        // Cache the two observations by content hash; publication still requires
+        // per-section agreement and strict dates for this announcement context.
         await fs.writeFile(file,JSON.stringify(cached,null,2)+'\n');
       }
-      return {verified:false,text:cached.text || ''};
+      return validateImageText(cached.observation,{publishTime,title});
     })();
-    memory.set(url.href,pending);
-    try{return await pending;}catch(e){memory.delete(url.href);throw e;}
+    memory.set(memoryKey,pending);
+    try{return await pending;}finally{memory.delete(memoryKey);}
   };
 }

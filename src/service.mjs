@@ -6,6 +6,8 @@ import { createEngine } from '../vendor/core.mjs';
 import { openStore } from './store.mjs';
 import { transport as liveTransport } from './transport.mjs';
 import { reconcile, renderCalendar, calendarEvents, itemView } from './calendar.mjs';
+import { createImageTextReader } from './image-text.mjs';
+const defaultTransport={...liveTransport,readImageText:createImageTextReader()};
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const token = () => randomBytes(24).toString('base64url');
@@ -20,7 +22,7 @@ const readJSON = request => new Promise((resolve,reject) => {
   request.on('error',reject);
 });
 
-export async function createService({ filename, publicURL, createKey, allowedOrigins=[], now=Date.now, engineFactory=createEngine, transport=liveTransport, refreshInterval=30*60*1000, demo=false, autoRefresh=true }) {
+export async function createService({ filename, publicURL, createKey, allowedOrigins=[], now=Date.now, engineFactory=createEngine, transport=defaultTransport, refreshInterval=30*60*1000, demo=false, autoRefresh=true }) {
   if (!createKey || createKey.length < 12) throw new Error('CREATE_KEY 至少需要 12 个字符');
   const base = new URL(publicURL);
   const local = ['localhost','127.0.0.1','[::1]'].includes(base.hostname);
@@ -50,7 +52,8 @@ export async function createService({ filename, publicURL, createKey, allowedOri
         const choice=profile.choice, at=now();
         const settings={...profile.cache, hidden:games.filter(g=>g.id!==choice.id).map(g=>g.id),shown:[choice.id],removed:'[]',customEntries:'[]',customUrls:JSON.stringify({[choice.id]:choice.gachaSource}),customEventUrls:JSON.stringify({[choice.id]:choice.eventSource})};
         try {
-          const engine=engineFactory({calendar:true,refreshBudgets:{entryTimeoutMs:300000,hardCapMs:360000},transport,now,storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}}});
+          const diagnostics=[];
+          const engine=engineFactory({calendar:true,refreshBudgets:{entryTimeoutMs:600000,hardCapMs:660000},transport:{...transport,reportDiagnostic(issue){diagnostics.push(issue);transport.reportDiagnostic?.(issue);}},now,storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}}});
           const result=await engine.refresh(), record=result.games[choice.id];
           if (!record) throw new Error('核心未返回该游戏');
           profile.items=reconcile(profile.items,record,byID.get(choice.id),at);
@@ -59,6 +62,8 @@ export async function createService({ filename, publicURL, createKey, allowedOri
           const game=byID.get(choice.id);
           if(!game.source && !choice.gachaSource) issues.push('卡池未配置');
           if(!game.eventSource && !choice.eventSource) issues.push('活动未配置');
+          if(diagnostics.some(x=>['image-text-unverified','image-text-partial'].includes(x.code)))issues.push('部分图片信息不明确，已跳过');
+          if(diagnostics.some(x=>['image-text-unavailable','image-text-failed'].includes(x.code)))issues.push('部分图片识别失败');
           profile.health=issues.join('；') || '已更新'; profile.completedAt=at;
         } catch(error) {
           profile.health='抓取失败：'+String(error.message).slice(0,160);

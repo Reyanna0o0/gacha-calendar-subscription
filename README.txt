@@ -3,12 +3,16 @@
 抓取启用 core 的 calendar 模式：已公告的未来活动、次年日期和独立兑换阶段进入订阅
 开始时间仅写“更新后”的公告保留空起点，所有显示模式只输出已知的结束提醒，设置页不把它显示成已开始
 绘旅人与无期迷途新增官方 TapTap 全文备选；夜幕之下读取完整帖文及宿主核验的公告图片
-图片使用免费 Tesseract 生成待核对文字，原始 OCR 不直接成为日程；Actions 工件 image-text-review 保存待核对结果
-已核对转录在 data/image-transcriptions.json 与对应文本文件；只有原图 URL 和 SHA-256 同时匹配才采用
-新的或变更后的图片需要核对标题、年份、钟点和兑换阶段；确认后添加转录，再跑测试与刷新任务
-每次刷新仍会核对原图哈希，识别失败不覆盖已保存活动；未核对图片会在来源状态中明确提示
+新公告图片自动使用 PP-OCRv4 与 Apple Vision 两套独立识别器读取；逐段比对标题、归属、完整时间和日期合法性，一致的条目自动入历，不需要逐图手工核对
+公开仓库的标准 macOS Actions 运行器免费；模型在运行器本地执行，不调用付费 API。原图 SHA-256 对应两套识别证据缓存，图片没变化就不重复识别
+不明确的标题、相互矛盾的日期、只有月份或“更新后”却没有明确截止的图片不生成推测日程；部分条目跳过不阻塞已确认活动
+Actions 工件 image-text-evidence 保存识别证据供排错；data/image-transcriptions.json 保留上一轮人工验证参考，自动流程不依赖它
+设置页按官方明示版本或汇总公告展开子条目，支持组内全选及逐项调整；礼包和纯售卖内容不进入活动订阅
+订阅文件保留每个活动的稳定 UID，并在描述与分类中附版本信息；不保证苹果日历把关联事件显示为树状子条目
 core 本身不依赖 OCR、Node 或浏览器；不需要付费模型/API
 运行测试：node --test test/*.test.mjs；node tools/test-cloudflare.mjs；node tools/test-pages.mjs
+本机完整图片识别需要 macOS、Python 3.9–3.12：pip install -r tools/ocr-requirements.txt；mkdir -p .data；xcrun swiftc -O tools/read-image-vision.swift -o .data/read-image-vision
+可用 OCR_PYTHON 指定隔离 Python 环境，OCR_VISION_BINARY 指定编译后的系统识别器；core 和网页本身仍跨平台
 
 二游日历 · 订阅功能初版
 2026-12-05 · 网页订阅设置细化，未提交商店、未另开前端 PR

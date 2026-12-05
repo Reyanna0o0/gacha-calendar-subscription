@@ -11,7 +11,7 @@ concurrency:
 jobs:
   refresh:
     if: ${{ vars.SUBSCRIPTION_URL != '' }}
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -21,22 +21,30 @@ jobs:
         with:
           node-version: '22'
       - name: Install image text reader
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-chi-sim
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: tools/ocr-requirements.txt
+      - name: Install offline OCR dependencies
+        run: python -m pip install -r tools/ocr-requirements.txt
+      - name: Build independent image reader
+        run: mkdir -p .data && xcrun swiftc -O tools/read-image-vision.swift -o .data/read-image-vision
       - uses: actions/cache@v4
         with:
           path: .data/image-text
-          key: image-text-v1-${{ github.run_id }}
-          restore-keys: image-text-v1-
+          key: image-text-v2-${{ github.run_id }}
+          restore-keys: image-text-v2-
       - name: Refresh active source profiles
         env:
           SYNC_URL: ${{ vars.SUBSCRIPTION_URL }}
           SYNC_KEY: ${{ secrets.SUBSCRIPTION_SYNC_KEY }}
         run: node tools/refresh-cloudflare.mjs
-      - name: Keep image text awaiting review
+      - name: Keep image recognition evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: image-text-review
+          name: image-text-evidence
           path: .data/image-text/*.json
           if-no-files-found: ignore
           retention-days: 14

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 export const DAY = 86_400_000;
+const isOffer = item => item.category==='offer' || /礼包|直购|特惠|售卖|充值返利|补给上架/.test(String(item.title || '')+' '+String(item.category || ''));
 const text = value => String(value ?? '').replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
 const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 function fold(line) {
@@ -16,7 +17,7 @@ function fold(line) {
 // Keep provider identity separate from dates and array indexes. Match repeated titles
 // one-to-one against the nearest previous start; never infer that a missing item was cancelled.
 export function reconcile(previous, record, game, now) {
-  const items = (previous || []).filter(item => item.endTs >= now - 30 * DAY).map(item => ({ ...item }));
+  const items = (previous || []).filter(item => item.endTs >= now - 30 * DAY && !isOffer(item)).map(item => ({ ...item }));
   const used = new Set();
   for (const [side, key] of [['gacha', 'gacha'], ['event', 'events']]) {
     const stale = !!record[side + 'Stale'] || !!record[side + 'Fail'];
@@ -27,6 +28,12 @@ export function reconcile(previous, record, game, now) {
       continue;
     }
     for (const row of Array.isArray(record[key]) ? record[key] : []) {
+      if (isOffer(row)) {
+        // Explicit reclassification removes a formerly mislabelled activity;
+        // ordinary missing/failed source entries still retain their history.
+        for(let i=items.length-1;i>=0;i--)if(items[i].side===side && items[i].title===String(row.show || row.title || '').trim())items.splice(i,1);
+        continue;
+      }
       const rows = [{ ...row, phaseKey: '' }];
       if (side === 'event' && row.phase?.kind === 'claim') rows.push({ ...row.phase, title: row.phase.show || row.title + ' 兑换截止', phaseKey: 'claim' });
       for (const event of rows) {
@@ -39,7 +46,8 @@ export function reconcile(previous, record, game, now) {
         // A later rerun with the same title is a new occurrence, not a reschedule.
         if (existing && distance(existing) > 45 * DAY) existing = null;
         const url = /^https:\/\//.test(row.url || '') ? row.url : '';
-        const fields = { identity, side, title, gameId: game.id, gameName: game.name, startTs, endTs, raw: String(event.raw || row.raw || ''), ...(url ? {url} : {}), stale: false };
+        const fields = { identity, side, title, gameId: game.id, gameName: game.name, startTs, endTs, raw: String(event.raw || row.raw || ''), ...(url ? {url} : {}), stale: false,
+          groupKey:row.group?.key || existing?.groupKey || '',groupTitle:row.group?.title || existing?.groupTitle || '',groupKind:row.group?.kind || existing?.groupKind || '',groupURL:row.group?.url || existing?.groupURL || '' };
         if (existing) {
           if (Object.keys(fields).some(k => existing[k] !== fields[k])) Object.assign(existing, fields, { sequence: existing.sequence + 1, modifiedAt: now });
         } else { existing = { ...fields, uid: randomUUID(), sequence: 0, modifiedAt: now }; items.push(existing); }
@@ -51,7 +59,7 @@ export function reconcile(previous, record, game, now) {
 }
 
 export function availableItems(choice, profiles, now) {
-  return (profiles[choice.profileKey]?.items || []).filter(item=>item.endTs>=now-30*DAY);
+  return (profiles[choice.profileKey]?.items || []).filter(item=>item.endTs>=now-30*DAY && !isOffer(item));
 }
 
 export function selectedItem(choice, item, preferences) {
@@ -62,7 +70,7 @@ export function selectedItem(choice, item, preferences) {
 export function itemView(choice, profiles, now) {
   const profile=profiles[choice.profileKey];
   return {gameId:choice.id,profileKey:choice.profileKey,checkedAt:profile?.checkedAt || 0,
-    items:availableItems(choice,profiles,now).map(({uid,title,side,startTs,endTs,stale})=>({uid,title,side,startTs,endTs,stale}))};
+    items:availableItems(choice,profiles,now).map(({uid,title,side,startTs,endTs,stale,groupKey,groupTitle,groupKind})=>({uid,title,side,startTs,endTs,stale,...(groupKey?{group:{key:groupKey,title:groupTitle,kind:groupKind}}:{})}))};
 }
 
 export function calendarEvents(subscription, profiles, now) {
@@ -87,7 +95,8 @@ export function renderCalendar(subscription, profiles, now) {
   for (const event of calendarEvents(subscription, profiles, now)) {
     lines.push('BEGIN:VEVENT', `UID:${event.uid}-${event.suffix}@gacha-calendar`, `DTSTAMP:${stamp(event.modifiedAt)}`, `LAST-MODIFIED:${stamp(event.modifiedAt)}`, `SEQUENCE:${event.sequence}`, `DTSTART:${stamp(event.startTs)}`);
     if (event.endTs > event.startTs) lines.push(`DTEND:${stamp(event.endTs)}`);
-    lines.push('SUMMARY:' + text(event.summary), 'DESCRIPTION:' + text([event.raw, event.url, event.stale ? '来源刷新失败，保留上次成功数据' : '', '排期以游戏公告为准'].filter(Boolean).join('\n')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    if(event.groupTitle)lines.push('CATEGORIES:'+text(event.gameName)+','+text(event.groupTitle));
+    lines.push('SUMMARY:' + text(event.summary), 'DESCRIPTION:' + text([event.groupTitle?(event.groupKind==='version'?'所属版本：':'所属公告：')+event.groupTitle:'',event.raw, event.url, event.stale ? '来源刷新失败，保留上次成功数据' : '', '排期以游戏公告为准'].filter(Boolean).join('\n')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';

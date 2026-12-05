@@ -26,9 +26,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Tesseract OCR and Chinese recognition data
-Runtime tools installed by GitHub Actions; not bundled into core or Worker assets
-Sources: https://github.com/tesseract-ocr/tesseract and https://github.com/tesseract-ocr/tessdata
-License: Apache-2.0 (upstream distribution retains notices)
+RapidOCR / PP-OCRv4 / ONNX Runtime
+Runtime dependencies installed from PyPI on the Actions runner; not bundled into core or Worker assets
+Sources: https://github.com/RapidAI/RapidOCR and https://github.com/PaddlePaddle/PaddleOCR and https://github.com/microsoft/onnxruntime
+Licenses: RapidOCR and PP-OCRv4 Apache-2.0; ONNX Runtime MIT. Installed distributions retain upstream license notices
+
+Apple Vision
+System framework on the standard macOS runner; no Apple models or frameworks are redistributed
+Documentation: https://developer.apple.com/documentation/vision/vnrecognizetextrequest
 
 Official announcement transcription excerpts retain original source URLs and content hashes in data/image-transcriptions.json

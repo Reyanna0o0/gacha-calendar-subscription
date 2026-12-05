@@ -26,7 +26,7 @@ export async function refreshCloudflare({origin,key,engineFactory=createEngine,s
     try {
       const settings={hidden:registry.filter(g=>g.id!==game.id).map(g=>g.id),shown:[game.id],removed:'[]',customEntries:'[]',customUrls:JSON.stringify({[game.id]:choice.gachaSource}),customEventUrls:JSON.stringify({[game.id]:choice.eventSource})};
       const diagnostics=[];
-      const engine=engineFactory({calendar:true,refreshBudgets:{entryTimeoutMs:300000,hardCapMs:360000},transport:{...sourceTransport,reportDiagnostic(issue){diagnostics.push(issue);sourceTransport.reportDiagnostic?.(issue);}},storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}},now:()=>at});
+      const engine=engineFactory({calendar:true,refreshBudgets:{entryTimeoutMs:600000,hardCapMs:660000},transport:{...sourceTransport,reportDiagnostic(issue){diagnostics.push(issue);sourceTransport.reportDiagnostic?.(issue);}},storage:{async get(k){return settings[k];},async set(k,v){settings[k]=v;}},now:()=>at});
       const result=await engine.refresh(),record=result.games?.[game.id];
       if(!record)throw new Error('来源没有返回游戏记录');
       items=reconcile(previous.items,record,game,at);
@@ -34,7 +34,8 @@ export async function refreshCloudflare({origin,key,engineFactory=createEngine,s
       for(const [side,label] of [['gacha','卡池'],['event','活动']])if(record[side+'Fail'])issues.push(label+'抓取失败');
       if(!game.source && !choice.gachaSource)issues.push('卡池未配置');
       if(!game.eventSource && !choice.eventSource)issues.push('活动未配置');
-      if(diagnostics.some(x=>x.code.startsWith('image-text-')))issues.push('部分图片公告待核对');
+      if(diagnostics.some(x=>['image-text-unverified','image-text-partial'].includes(x.code)))issues.push('部分图片信息不明确，已跳过');
+      if(diagnostics.some(x=>['image-text-unavailable','image-text-failed'].includes(x.code)))issues.push('部分图片识别失败');
       if(diagnostics.some(x=>x.code.startsWith('taptap-')))issues.push('部分公告读取失败');
       health=issues.join('；') || '已更新';
       if(issues.length)unhealthy++;
