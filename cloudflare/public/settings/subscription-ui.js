@@ -130,15 +130,25 @@ export function mountSubscriptionSettings(host,options={}) {
     const sourceRow=row();for(const [key,label,standard,alternates]of [['gachaSource','卡池来源',game.source,game.altSources],['eventSource','活动来源',game.eventSource,game.eventAltSources]])sourceRow.append(field(label,select(game.name+' '+label,[['',standard||'未配置'],...alternates.map(a=>[a.value,a.label])],choice[key],v=>{choice[key]=v;choice.selection='all';choice.excludedItems=[];choice.includedItems=[];itemCache.delete(game.id);markDirty();renderGames();status.textContent='来源已更改，保存后读取新来源；原活动选择已清空，新活动默认加入';})));
     append(sources,sourceRow,node('p','来源切换后会重新获取日程，原来源的活动勾选会清空。'));block.append(sources);gamesList.append(block);
   }if(!choices.size)gamesList.append(node('div','还没有关注的游戏。点击“添加游戏”，选几款开始吧。',{class:'empty'}));setDisabled(busy);}
-  async function loadItems(id){const data=await api('/api/subscriptions/'+binding.id+'/items?game='+encodeURIComponent(id));const choice=choices.get(id);if(choice&&matchesSaved(choice)&&data.profileKey===lastView.preferences.games.find(g=>g.id===id).profileKey){itemCache.set(id,data);renderGames();}status.textContent='已读取最新日程；修改勾选后请保存';}
-  async function reloadOpenItems(){for(const id of openGames)if(choices.has(id)&&matchesSaved(choices.get(id)))await loadItems(id);}
+  async function loadItems(id,refreshSummary=true){
+    const [data,summary]=await Promise.all([api('/api/subscriptions/'+binding.id+'/items?game='+encodeURIComponent(id)),refreshSummary?api('/api/subscriptions/'+binding.id):null]);
+    if(summary){
+      if(summary.revision!==revision)throw Error('另一端已修改设置，请重新读取后再调整活动');
+      // Source refreshes update availability and counts, never the local draft
+      // or its revision. Reapplying preferences here would discard unsaved choices.
+      lastView={...lastView,sources:summary.sources,events:summary.events};renderOutput(lastView);
+    }
+    const choice=choices.get(id);if(choice&&matchesSaved(choice)&&data.profileKey===lastView.preferences.games.find(g=>g.id===id).profileKey){itemCache.set(id,data);renderGames();}
+    status.textContent=!data.checkedAt?'正在等待后台首次更新，完成后会自动加入原订阅':dirty?'活动列表已刷新，未保存的选择保持不变':'活动列表已刷新';
+  }
+  async function reloadOpenItems(){for(const id of openGames)if(choices.has(id)&&matchesSaved(choices.get(id)))await loadItems(id,false);}
   function renderItems(body,game,choice){
     const data=itemCache.get(game.id),saved=matchesSaved(choice);
     if(!saved){body.append(node('p','先保存这款游戏及来源设置，再选择具体活动。首次获取由服务定时完成。',{class:'warning'}));return;}
     if(!data){body.append(node('p','正在准备活动列表。'),button('重试读取活动',async()=>{await loadItems(game.id);}));return;}
     const selection=select(game.name+' 新活动处理',[['all','自动加入新活动'],['selected','只保留手动勾选的活动']],choice.selection,v=>{if(v===choice.selection)return;if(v==='selected')choice.includedItems=data.items.filter(item=>isIncluded(choice,item)).map(item=>item.uid);else choice.excludedItems=data.items.filter(item=>!isIncluded(choice,item)).map(item=>item.uid);choice.selection=v;markDirty();renderGames();});
-    append(body,row(field('以后抓到的新活动',selection),button('读取最新日程',async()=>{await loadItems(game.id);})),node('p',choice.selection==='all'?'新活动会自动加入；你取消的条目会保持取消，即使该活动改期。':'只订阅你明确勾选的条目，之后的新活动需要在这里手动加入。'));
-    if(!data.items.length){body.append(node('p',data.checkedAt?'暂时没有可选日程，请查看游戏下方的来源状态。':'首次日程还在等待定时获取，稍后点击“读取最新日程”。',{class:'empty'}));return;}
+    append(body,row(field('以后抓到的新活动',selection),button('刷新活动列表',async()=>{await loadItems(game.id);})),node('p',choice.selection==='all'?'新活动会自动加入；你取消的条目会保持取消，即使该活动改期。':'只订阅你明确勾选的条目，之后的新活动需要在这里手动加入。'));
+    if(!data.items.length){body.append(node('p',data.checkedAt?'暂时没有可选日程，请查看游戏下方的来源状态。':'新添加的游戏将在下一轮后台更新后显示。刷新列表可查看进度，不会立即抓取公告。',{class:'empty'}));return;}
     const filter=activityFilters.get(game.id)||{query:'',time:'current'};activityFilters.set(game.id,filter);
     const find=input('search',game.name+' 搜索活动',filter.query);find.placeholder='搜索活动或卡池';
     const when=select(game.name+' 活动时间范围',[['current','进行中与即将开始'],['all','全部（含近 30 天已结束）']],filter.time,v=>{filter.time=v;draw();});
@@ -167,14 +177,15 @@ export function mountSubscriptionSettings(host,options={}) {
       }}updateCount();if(!items.length)list.append(node('div','当前范围没有日程。可以切换“全部”查看近期已结束的活动。',{class:'empty'}));
     }draw();
   }
-  function applyView(result){lastView=result;revision=result.revision;itemCache.clear();dirty=false;applyPreferences(result.preferences);editor.hidden=false;output.hidden=advanced.hidden=false;connection.hidden=true;saveButton.textContent='保存设置';reload.hidden=false;dirtyLabel.textContent='设置已同步';feed.value=result.feedURL;eventCount.textContent=`已关注 ${result.preferences.games.length} 款游戏 · 当前日程 ${result.events} 条`;
+  function applyView(result){lastView=result;revision=result.revision;itemCache.clear();dirty=false;applyPreferences(result.preferences);editor.hidden=false;output.hidden=advanced.hidden=false;connection.hidden=true;saveButton.textContent='保存设置';reload.hidden=false;dirtyLabel.textContent='设置已同步';renderOutput(result);}
+  function renderOutput(result){feed.value=result.feedURL;eventCount.textContent=`已关注 ${result.preferences.games.length} 款游戏 · 当前日程 ${result.events} 条`;
     const local=isLocalSubscription(result),pending=result.sources.every(s=>!s.checkedAt);qr.replaceChildren();qr.hidden=subscribe.hidden=qrHint.hidden=local||pending;qr.parentElement.hidden=local||pending;qrDetails.querySelector('summary').textContent=local?'查看本机测试链接':'查看链接与扫码二维码';
     subscribe.removeAttribute('href');if(!local&&!pending){subscribe.href=result.feedURL.replace(/^https?:/,'webcal:');const code=subscriptionQR(0,'M');code.addData(subscribe.href);code.make();qr.innerHTML=code.createSvgTag({cellSize:4,margin:4,scalable:true});}
     environment.textContent=local?(result.demo?'当前是明确标记的测试数据，本机链接不能在 iPhone 订阅。':'本机验证链接不能在 iPhone 订阅。'):pending?'首次日程正在等待获取，完成后即可扫码订阅。':'链接保持不变，保存设置后，苹果日历会在下次刷新时更新。';environment.className=local||pending?'warning':'';
   }
   async function save(){const value={name:name.value.trim(),mode:mode.value,kinds:[...(gacha.checked?['gacha']:[]),...(event.checked?['event']:[])],games:[...choices.values()]};if(!value.games.length||!value.kinds.length)throw Error('请至少选择一款游戏和一种默认日程内容');
     const result=binding?await api('/api/subscriptions/'+binding.id,{method:'PUT',body:JSON.stringify({revision,preferences:value})}):await api('/api/subscriptions',{method:'POST',headers:{'X-Create-Key':createKey.value},body:JSON.stringify(value)});
-    if(!binding){binding={v:1,server:normalizeServiceURL(server.value),id:result.id,editToken:result.editToken};await options.saveBinding?.(binding);}createKey.value='';applyView(result);await reloadOpenItems();status.textContent=`已保存，当前日程 ${result.events} 条。${isLocalSubscription(result)?'当前为本机验证。':'订阅链接不变，苹果日历刷新后更新。'}`;
+    if(!binding){binding={v:1,server:normalizeServiceURL(server.value),id:result.id,editToken:result.editToken};await options.saveBinding?.(binding);}createKey.value='';applyView(result);await reloadOpenItems();const pending=result.sources.filter(s=>!s.checkedAt).length;status.textContent=`已保存，当前日程 ${result.events} 条。${isLocalSubscription(result)?'当前为本机验证。':pending?`${pending} 款游戏等待首次更新，完成后会自动加入原订阅。`:'订阅链接不变，苹果日历刷新后更新。'}`;
   }
   const beforeUnload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};document.defaultView.addEventListener('beforeunload',beforeUnload);
   void run(async()=>{const value=await options.loadBinding?.();if(!alive)return;if(value){binding=parseManagementCode(encodeCode(value));server.value=binding.server;await loadBinding();}else if(options.autoConnect){await connect();}else{status.textContent='连接服务或恢复已有订阅，即可添加游戏';serviceDetails.open=true;}});

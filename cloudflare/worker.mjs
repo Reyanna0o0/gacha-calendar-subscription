@@ -26,7 +26,7 @@ async function profilesFor(db,prefs) {
 async function view(db,sub,origin,now) {
   const prefs=JSON.parse(sub.preferences),profiles=await profilesFor(db,prefs);
   return {id:sub.id,revision:sub.revision,preferences:prefs,feedURL:`${origin}/cal/${sub.id}/${sub.read_token}.ics`,demo:false,localOnly:new URL(origin).hostname==='localhost' || new URL(origin).hostname==='127.0.0.1',events:calendarEvents({preferences:prefs},profiles,now).length,
-    sources:prefs.games.map(choice=>{const profile=profiles[choice.profileKey];return {id:choice.id,name:byID.get(choice.id).name,checkedAt:profile?.checkedAt || 0,health:profile?(now-profile.checkedAt>3*3600000?'超过 3 小时未更新；':'')+profile.health:'等待定时抓取，首次请先运行刷新任务'};})};
+    sources:prefs.games.map(choice=>{const profile=profiles[choice.profileKey];return {id:choice.id,name:byID.get(choice.id).name,checkedAt:profile?.checkedAt || 0,health:profile?(now-profile.checkedAt>3*3600000?'超过 3 小时未更新；':'')+profile.health:'等待首次更新，后台约每小时自动抓取'};})};
 }
 
 export default {async fetch(request,env) {
