@@ -52,3 +52,32 @@ test('legacy saves preserve detailed choices, explicit resets work, and changing
   assert.equal(sourceChanged.games[0].selection,'all');assert.deepEqual(sourceChanged.games[0].includedItems,[]);assert.equal(sourceChanged.games[0].mode,'end');
   for(const bad of [{mode:'bogus'},{kinds:['bad']},{selection:'bad'},{excludedItems:['../private']},{includedItems:null}])assert.throws(()=>normalizePreferences({...base,games:[{id:'one',...bad}]},games),e=>e.status===400);
 });
+
+test('split preference and title style survive older clients without changing shared source keys',()=>{
+  assert.equal(prefs.subscriptionMode,'combined');assert.equal(prefs.titleStyle,'auto');
+  const split=normalizePreferences({...base,subscriptionMode:'per-game',titleStyle:'activity'},games,prefs);
+  assert.deepEqual(split.games,prefs.games);
+  const legacy=normalizePreferences(base,games,split);
+  assert.equal(legacy.subscriptionMode,'per-game');assert.equal(legacy.titleStyle,'activity');
+  for(const bad of [{subscriptionMode:'other'},{subscriptionMode:null},{titleStyle:'other'},{titleStyle:null}])assert.throws(()=>normalizePreferences({...base,...bad},games),e=>e.status===400);
+});
+
+test('per-game calendars scope entries, name the calendar and simplify titles with stable event identities',()=>{
+  const other=reconcile([],source,games[1],NOW),allProfiles={...profiles,[prefs.games[1].profileKey]:{items:other,checkedAt:NOW}};
+  const sub={preferences:prefs},options={gameId:'one',gameName:'示例游戏'};
+  const combined=calendarEvents(sub,allProfiles,NOW),split=calendarEvents(sub,allProfiles,NOW,options);
+  assert.equal(combined.length,4);assert.equal(split.length,2);assert.ok(split.every(e=>e.gameId==='one'));
+  assert.deepEqual(split.map(e=>e.uid),combined.filter(e=>e.gameId==='one').map(e=>e.uid));
+  assert.ok(combined.every(e=>e.summary===e.gameName+' · '+e.title));assert.ok(split.every(e=>e.summary===e.title));
+  const ics=renderCalendar(sub,allProfiles,NOW,options).replace(/\r\n /g,'');
+  assert.match(ics,/X-WR-CALNAME:示例游戏/);assert.match(ics,/SUMMARY:活动一\r/);assert.match(ics,/DESCRIPTION:游戏：示例游戏/);assert.doesNotMatch(ics,/游戏二/);
+  const bare={preferences:{...prefs,titleStyle:'activity'}};
+  assert.ok(calendarEvents(bare,allProfiles,NOW).every(e=>e.summary===e.title));
+  const named={preferences:{...prefs,titleStyle:'game'}};
+  assert.ok(calendarEvents(named,allProfiles,NOW,options).every(e=>e.summary==='示例游戏 · '+e.title));
+  const ended={preferences:{...prefs,mode:'end',titleStyle:'activity'}};
+  assert.ok(calendarEvents(ended,allProfiles,NOW,options).every(e=>e.summary===e.title+' · 结束'));
+  const revised=renderCalendar({preferences:{...prefs,titleStyle:'activity',modifiedAt:NOW+1000},revision:2},allProfiles,NOW).replace(/\r\n /g,'');
+  assert.match(revised,/SEQUENCE:1/);assert.match(revised,/LAST-MODIFIED:20261205T040001Z/);
+  assert.deepEqual([...revised.matchAll(/^UID:(.*)$/gm)].map(m=>m[1]),[...renderCalendar(sub,allProfiles,NOW).matchAll(/^UID:(.*)$/gm)].map(m=>m[1]));
+});

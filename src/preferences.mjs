@@ -8,6 +8,10 @@ export function normalizePreferences(input, games, previous) {
   const name = String(input.name || '').trim();
   if (!name || name.length > 80) throw fail('日历名称需为 1–80 个字符');
   if (!modes.includes(input.mode)) throw fail('日程显示方式无效');
+  const subscriptionMode=owns(input,'subscriptionMode')?input.subscriptionMode:previous?.subscriptionMode??'combined';
+  const titleStyle=owns(input,'titleStyle')?input.titleStyle:previous?.titleStyle??'auto';
+  if(!['combined','per-game'].includes(subscriptionMode))throw fail('订阅拆分方式无效');
+  if(!['auto','activity','game'].includes(titleStyle))throw fail('日程标题方式无效');
   const kinds = (value, allowEmpty=false) => {
     if (!Array.isArray(value) || (!allowEmpty && !value.length) || value.some(x=>!['gacha','event'].includes(x))) throw fail('日程内容无效，请选择卡池或活动');
     return [...new Set(value)].sort();
@@ -43,5 +47,5 @@ export function normalizePreferences(input, games, previous) {
     return {id:game.id,gachaSource,eventSource,profileKey,mode,kinds:content===null?null:kinds(content,true),selection,
       excludedItems:ids(itemSetting('excludedItems')),includedItems:ids(itemSetting('includedItems'))};
   });
-  return {name,mode:input.mode,kinds:defaultKinds,games:choices};
+  return {name,mode:input.mode,kinds:defaultKinds,games:choices,subscriptionMode,titleStyle};
 }

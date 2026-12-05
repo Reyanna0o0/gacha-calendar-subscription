@@ -73,13 +73,16 @@ export function itemView(choice, profiles, now) {
     items:availableItems(choice,profiles,now).map(({uid,title,side,startTs,endTs,stale,groupKey,groupTitle,groupKind})=>({uid,title,side,startTs,endTs,stale,...(groupKey?{group:{key:groupKey,title:groupTitle,kind:groupKind}}:{})}))};
 }
 
-export function calendarEvents(subscription, profiles, now) {
+export function calendarEvents(subscription, profiles, now, {gameId=null}={}) {
   const events = [];
+  const titleStyle=subscription.preferences.titleStyle||'auto';
+  const showGame=titleStyle==='game'||(titleStyle==='auto'&&gameId===null);
   for (const choice of subscription.preferences.games) {
+    if(gameId!==null && choice.id!==gameId)continue;
     const mode=choice.mode && choice.mode!=='inherit'?choice.mode:subscription.preferences.mode;
     for (const item of availableItems(choice,profiles,now)) {
       if (!selectedItem(choice,item,subscription.preferences)) continue;
-      const base = { ...item, summary: `${item.gameName} · ${item.title}` };
+      const base = { ...item, summary: showGame?`${item.gameName} · ${item.title}`:item.title,showGame };
       if (mode === 'range' && Number.isFinite(item.startTs)) events.push({ ...base, suffix: 'range' });
       else for (const [suffix, label, at] of [['start', '开始', item.startTs], ['end', '结束', item.endTs]]) {
         if(!Number.isFinite(at) || (mode==='end' && suffix==='start'))continue;
@@ -90,13 +93,16 @@ export function calendarEvents(subscription, profiles, now) {
   return events.sort((a,b) => a.startTs-b.startTs || a.uid.localeCompare(b.uid) || a.suffix.localeCompare(b.suffix));
 }
 
-export function renderCalendar(subscription, profiles, now) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//gacha-calendar//subscription-prototype//ZH', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:' + text(subscription.preferences.name)];
-  for (const event of calendarEvents(subscription, profiles, now)) {
-    lines.push('BEGIN:VEVENT', `UID:${event.uid}-${event.suffix}@gacha-calendar`, `DTSTAMP:${stamp(event.modifiedAt)}`, `LAST-MODIFIED:${stamp(event.modifiedAt)}`, `SEQUENCE:${event.sequence}`, `DTSTART:${stamp(event.startTs)}`);
+export function renderCalendar(subscription, profiles, now, options={}) {
+  const name=options.gameId?options.gameName:subscription.preferences.name;
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//gacha-calendar//subscription-prototype//ZH', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:' + text(name)];
+  for (const event of calendarEvents(subscription, profiles, now, options)) {
+    const modifiedAt=Math.max(event.modifiedAt,subscription.preferences.modifiedAt||0);
+    const sequence=event.sequence+Math.max(0,(subscription.revision||1)-1);
+    lines.push('BEGIN:VEVENT', `UID:${event.uid}-${event.suffix}@gacha-calendar`, `DTSTAMP:${stamp(modifiedAt)}`, `LAST-MODIFIED:${stamp(modifiedAt)}`, `SEQUENCE:${sequence}`, `DTSTART:${stamp(event.startTs)}`);
     if (event.endTs > event.startTs) lines.push(`DTEND:${stamp(event.endTs)}`);
     if(event.groupTitle)lines.push('CATEGORIES:'+text(event.gameName)+','+text(event.groupTitle));
-    lines.push('SUMMARY:' + text(event.summary), 'DESCRIPTION:' + text([event.groupTitle?(event.groupKind==='version'?'所属版本：':'所属公告：')+event.groupTitle:'',event.raw, event.url, event.stale ? '来源刷新失败，保留上次成功数据' : '', '排期以游戏公告为准'].filter(Boolean).join('\n')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    lines.push('SUMMARY:' + text(event.summary), 'DESCRIPTION:' + text([event.showGame?'':'游戏：'+event.gameName,event.groupTitle?(event.groupKind==='version'?'所属版本：':'所属公告：')+event.groupTitle:'',event.raw, event.url, event.stale ? '来源刷新失败，保留上次成功数据' : '', '排期以游戏公告为准'].filter(Boolean).join('\n')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';

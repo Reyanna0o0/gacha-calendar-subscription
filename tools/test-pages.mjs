@@ -47,6 +47,19 @@ try {
   const excluded=await api(feed,{headers:{'If-None-Match':r.headers.get('etag')}});assert.equal(excluded.status,200);assert.doesNotMatch(await excluded.text(),/BEGIN:VEVENT/);
   const legacy=await save(4,{...prefs,name:'旧客户端保存'});assert.equal(legacy.events,0,'旧客户端不能清空详细勾选');
   const restored=await save(5,{...prefs,games:[{id:'fgo',excludedItems:[]}]});assert.equal(restored.events,1);assert.equal(restored.feedURL,view.feedURL);checked('逐项取消和恢复更新同一订阅，兼容旧客户端保存');
+  const split=restored.gameFeeds[0],splitPath=new URL(split.feedURL).pathname,splitResponse=await api(splitPath),splitICS=await splitResponse.text();
+  assert.equal(splitResponse.status,200);assert.match(splitICS,/X-WR-CALNAME:Fate\/Grand Order/);assert.match(splitICS,/SUMMARY:运行时验证 · 结束/);assert.doesNotMatch(splitICS,/SUMMARY:Fate/);
+  assert.equal(splitICS.match(/UID:([^\r]+)/)[1],endICS.match(/UID:([^\r]+)/)[1]);
+  assert.equal((await api(splitPath,{method:'HEAD'})).status,200);assert.equal((await api(splitPath,{headers:{'If-None-Match':splitResponse.headers.get('etag')}})).status,304);
+  assert.equal((await api(splitPath.replace('/fgo.ics','/hsr.ics'))).status,404);assert.equal((await api(splitPath.replace('/fgo.ics','.ics'))).status,404);
+  checked('Pages 支持固定分游戏链接、简洁标题、同一 UID 与条件读取');
+  const compact=await save(6,{...prefs,titleStyle:'activity',subscriptionMode:'per-game'});assert.equal(compact.feedURL,view.feedURL);assert.equal(compact.gameFeeds[0].feedURL,split.feedURL);
+  const compactICS=await(await api(feed)).text();assert.match(compactICS,/SUMMARY:运行时验证 · 结束/);assert.doesNotMatch(compactICS,/SUMMARY:Fate/);
+  const removed=await save(7,{...prefs,games:[{id:'hsr'}]});assert.equal(removed.preferences.titleStyle,'activity');assert.equal(removed.preferences.subscriptionMode,'per-game');
+  const empty=await api(splitPath);assert.equal(empty.status,200);assert.doesNotMatch(await empty.text(),/BEGIN:VEVENT/);
+  assert.equal((await api(new URL(removed.gameFeeds[0].feedURL).pathname)).status,503);
+  const readded=await save(8,prefs);assert.equal(readded.gameFeeds[0].feedURL,split.feedURL);assert.equal((await api(splitPath)).status,200);
+  checked('Pages 移除游戏清空原日历，重新关注沿用原链接，新游戏单独等待首次更新');
 
 } finally {
   if(child&&child.exitCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});

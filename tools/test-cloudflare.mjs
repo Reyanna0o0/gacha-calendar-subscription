@@ -51,7 +51,20 @@ try {
   const update=await api(route,'PUT',{revision:1,preferences:{...prefs,name:'更新后的日历'}},auth);assert.equal(update.status,200);assert.equal((await update.json()).feedURL,created.feedURL);
   assert.equal((await api(route,'PUT',{revision:1,preferences:prefs},auth)).status,409);checked('修改设置链接不变，并拒绝旧客户端覆盖');
   await stop();await start();assert.match(await (await api(feed)).text(),/X-WR-CALNAME:更新后的日历/);assert.equal((await (await api(route,'GET',undefined,auth)).json()).revision,2);checked('Worker 重启后 D1 保留订阅、数据和管理权限');
+  const current=await(await api(route,'GET',undefined,auth)).json(),split=current.gameFeeds[0],splitPath=new URL(split.feedURL).pathname;
+  const splitResponse=await api(splitPath),splitICS=(await splitResponse.text()).replace(/\r\n /g,'');assert.equal(splitResponse.status,200);
+  assert.match(splitICS,/X-WR-CALNAME:Fate\/Grand Order/);assert.match(splitICS,/SUMMARY:部署验证活动\r/);assert.doesNotMatch(splitICS,/SUMMARY:Fate/);
+  assert.equal(splitICS.match(/UID:([^\r]+)/)[1],uid);
+  assert.equal((await api(splitPath,'HEAD')).status,200);assert.equal((await api(splitPath,'GET',undefined,{'If-None-Match':splitResponse.headers.get('etag')})).status,304);
+  assert.equal((await api(splitPath.replace('/fgo.ics','/hsr.ics'))).status,404);assert.equal((await api(splitPath.replace('/fgo.ics','.ics'))).status,404);
+  checked('Worker 分游戏日历省略游戏前缀，保持原 UID 与独立链接权限');
+  const compact=await api(route,'PUT',{revision:2,preferences:{...prefs,subscriptionMode:'per-game',titleStyle:'activity'}},auth);assert.equal(compact.status,200);
+  const compactView=await compact.json();assert.equal(compactView.gameFeeds[0].feedURL,split.feedURL);assert.equal(compactView.feedURL,created.feedURL);
+  const compactICS=(await(await api(feed)).text()).replace(/\r\n /g,'');assert.match(compactICS,/SUMMARY:部署验证活动\r/);assert.doesNotMatch(compactICS,/SUMMARY:Fate/);
+  const oldClient=await(await api(route,'PUT',{revision:3,preferences:prefs},auth)).json();assert.equal(oldClient.preferences.titleStyle,'activity');assert.equal(oldClient.preferences.subscriptionMode,'per-game');
+  checked('Worker 保存简洁标题和拆分方式，旧客户端保存继续保留新选项');
   await api(route,'DELETE',undefined,auth);assert.equal((await api(feed)).status,404);
+  assert.equal((await api(splitPath)).status,404);
   await api('/api/subscriptions/'+second.id,'DELETE',undefined,{Authorization:'Bearer '+second.editToken});
   assert.deepEqual((await (await api('/internal/jobs','GET',undefined,{Authorization:'Bearer '+SYNC})).json()).jobs,[]);checked('删除订阅使原链接失效，停止无引用来源抓取');
 } finally {

@@ -89,6 +89,36 @@ try {
   checked('刷新不丢草稿，批量勾选保留列表位置，保存后同一链接确实更新排期');
   await page.screenshot({path:evidence+'/activities.png',fullPage:true});
 
+  await root.locator('.title-options > summary').click();
+  const titleStyle=root.getByRole('combobox',{name:'日程标题',exact:true});
+  await titleStyle.selectOption('activity');await save.click();
+  await page.waitForFunction(()=>!document.querySelector('#subscription').shadowRoot.querySelector('.card').hasAttribute('aria-busy'));
+  const compact=(await(await fetch(origin+new URL(feed).pathname)).text()).replace(/\r\n /g,'');
+  assert.match(compact,/SUMMARY:剧情活动/);assert.doesNotMatch(compact,/SUMMARY:崩坏：星穹铁道/);
+  await titleStyle.selectOption('auto');
+  await root.getByRole('button',{name:'按游戏订阅',exact:true}).click();
+  assert.equal(await root.locator('.game-feed').count(),5);
+  const hsrFeed=root.locator('.game-feed[data-game="hsr"]');
+  await hsrFeed.locator('summary').click();
+  const splitURL=await hsrFeed.getByRole('textbox',{name:'崩坏：星穹铁道 订阅链接',exact:true}).inputValue();
+  assert.notEqual(splitURL,feed);await hsrFeed.locator('svg').waitFor();assert.equal(await hsrFeed.locator('svg').count(),1);
+  assert.equal(await hsrFeed.getByRole('link',{name:'订阅 崩坏：星穹铁道',exact:true}).getAttribute('href'),splitURL.replace('https:','webcal:'));
+  await save.click();await page.waitForFunction(()=>!document.querySelector('#subscription').shadowRoot.querySelector('.card').hasAttribute('aria-busy'));
+  assert.equal(await hsrFeed.getByRole('textbox',{name:'崩坏：星穹铁道 订阅链接',exact:true}).inputValue(),splitURL);
+  const splitICS=(await(await fetch(origin+new URL(splitURL).pathname)).text()).replace(/\r\n /g,'');
+  assert.match(splitICS,/X-WR-CALNAME:崩坏：星穹铁道/);assert.doesNotMatch(splitICS,/SUMMARY:崩坏|无期迷途|夜幕之下/);
+  assert.match(splitICS,/SUMMARY:限时挑战/);
+  const splitView=await(await fetch(origin+'/api/subscriptions/'+binding.id,{headers:auth})).json();
+  assert.equal(splitView.preferences.subscriptionMode,'per-game');assert.equal(splitView.preferences.titleStyle,'auto');assert.equal(splitView.feedURL,feed);
+  await hsrFeed.locator('summary').click();await root.locator('.title-options > summary').click();
+  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:evidence+'/split-desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo(0,0));
+  const savebarBox=await root.locator('.savebar').boundingBox();assert.ok(savebarBox.y>=0&&savebarBox.y+savebarBox.height<=844,'save remains reachable above a long list of game feeds');
+  await page.screenshot({path:evidence+'/split-mobile.png',fullPage:true});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await root.locator('.split-links > summary').click();
+  checked('网页可切换合并与分游戏链接、设置简洁标题、显示独立二维码并保存到原订阅');
+
   // Exercise actual narrow layouts, including opened controls and dark mode.
   await page.setViewportSize({width:390,height:844});
   const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
@@ -100,6 +130,12 @@ try {
   await page.screenshot({path:evidence+'/mobile-dark.png',fullPage:true});
   await page.setViewportSize({width:1280,height:1000});await page.screenshot({path:evidence+'/desktop-dark.png',fullPage:true});
   checked('390px 手机布局与深色模式没有横向溢出，展开内容可操作');
+  await page.reload();await save.waitFor();await page.waitForFunction(()=>!document.querySelector('#subscription').shadowRoot.querySelector('.card').hasAttribute('aria-busy'));
+  assert.equal(await root.getByRole('button',{name:'按游戏订阅',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await root.locator('.split-links').getAttribute('open'),null);
+  await root.locator('.split-links > summary').click();await hsrFeed.locator('summary').click();
+  assert.equal(await hsrFeed.getByRole('textbox',{name:'崩坏：星穹铁道 订阅链接',exact:true}).inputValue(),splitURL);
+  checked('刷新页面恢复已保存的拆分方式，分游戏链接不变，链接列表默认收起');
 
   // A separate clean session exercises onboarding instead of restoring a binding.
   const fresh=await browser.newContext({viewport:{width:390,height:844},locale:'zh-CN'});

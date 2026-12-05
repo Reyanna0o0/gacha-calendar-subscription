@@ -8,6 +8,7 @@ import { transport as liveTransport } from './transport.mjs';
 import { reconcile, renderCalendar, calendarEvents, itemView } from './calendar.mjs';
 import { createImageTextReader } from './image-text.mjs';
 import { sourceHealth } from './source-health.mjs';
+import {calendarFeedPath,gameReadToken,parseCalendarPath} from './feeds.mjs';
 const defaultTransport={...liveTransport,readImageText:createImageTextReader()};
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -32,7 +33,7 @@ export async function createService({ filename, publicURL, createKey, allowedOri
   const registry = await engineFactory({ storage:{ async get(){}, async set(){} }, transport }).listGames();
   const games = registry.filter(x=>!x.custom).map(x=>({ id:x.id,name:x.name,source:x.source || '',eventSource:x.eventSource || '',altSources:x.altSources || [],eventAltSources:x.eventAltSources || [] }));
   const byID = new Map(games.map(x=>[x.id,x]));
-  const urlOf = subscription => `${base.origin}/cal/${subscription.id}/${subscription.readToken}.ics`;
+  const urlOf = (subscription,gameId=null) => base.origin+calendarFeedPath(subscription.id,subscription.readToken,gameId);
   const normalize=(input,previous)=>normalizePreferences(input,games,previous);
   function ensureProfiles(preferences) {
     for(const choice of preferences.games) if (!state.profiles[choice.profileKey]) state.profiles[choice.profileKey]={ choice, cache:{},items:[],checkedAt:0,completedAt:0,health:'等待更新' };
@@ -42,6 +43,7 @@ export async function createService({ filename, publicURL, createKey, allowedOri
   function view(subscription) {
     return { id:subscription.id, revision:subscription.revision, preferences:subscription.preferences, feedURL:urlOf(subscription), demo, localOnly:local,
       events:calendarEvents(subscription,state.profiles,now()).length,
+      gameFeeds:subscription.preferences.games.map(choice=>({gameId:choice.id,name:byID.get(choice.id).name,feedURL:urlOf(subscription,choice.id),events:calendarEvents(subscription,state.profiles,now(),{gameId:choice.id}).length,ready:!!state.profiles[choice.profileKey]?.completedAt})),
       sources:subscription.preferences.games.map(x=>({id:x.id,name:byID.get(x.id)?.name,checkedAt:state.profiles[x.profileKey]?.checkedAt || 0,health:state.profiles[x.profileKey]?.health || '等待更新'})) };
   }
   let refreshing=null;
@@ -84,12 +86,14 @@ export async function createService({ filename, publicURL, createKey, allowedOri
       const url=new URL(request.url,'http://internal.invalid');
       if(request.method==='GET' && url.pathname==='/health') {send(200,{ok:true,demo});return;}
       if(request.method==='GET' && url.pathname==='/api/games') {send(200,{games,demo,localOnly:local});return;}
-      const feed=url.pathname.match(/^\/cal\/([\w-]+)\/([\w-]+)\.ics$/);
+      const feed=parseCalendarPath(url.pathname);
       if(feed && ['GET','HEAD'].includes(request.method)) {
-        const subscription=state.subscriptions[feed[1]];
-        if(!subscription || !equal(feed[2],subscription.readToken)) throw fail('订阅不存在',404);
-        if(subscription.preferences.games.every(x=>!state.profiles[x.profileKey]?.completedAt)) throw fail('日历正在首次更新，请稍后重试',503);
-        const ics=renderCalendar(subscription,state.profiles,now()), etag='"'+hash(ics)+'"';
+        const subscription=state.subscriptions[feed.id],game=feed.gameId===null?null:byID.get(feed.gameId);
+        if(!subscription || (feed.gameId!==null&&!game) || !equal(feed.token,game?gameReadToken(subscription.readToken,game.id):subscription.readToken)) throw fail('订阅不存在',404);
+        const selected=subscription.preferences.games.filter(x=>!game||x.id===game.id);
+        // Removed games return an empty calendar to clear old entries on refresh.
+        if(selected.length && selected.every(x=>!state.profiles[x.profileKey]?.completedAt)) throw fail('日历正在首次更新，请稍后重试',503);
+        const ics=renderCalendar(subscription,state.profiles,now(),{gameId:game?.id??null,gameName:game?.name}), etag='"'+hash(ics)+'"';
         if(request.headers['if-none-match']===etag) {send(304);return;}
         send(200,request.method==='HEAD' ? undefined : ics,{'Content-Type':'text/calendar; charset=utf-8','Cache-Control':'private, max-age=60','ETag':etag});return;
       }
@@ -124,6 +128,7 @@ export async function createService({ filename, publicURL, createKey, allowedOri
         const body=await readJSON(request);
         if(body.revision!==subscription.revision) throw fail('另一端已修改设置，请重新读取后再保存',409);
         const preferences=normalize(body.preferences,subscription.preferences);
+        preferences.modifiedAt=now();
         subscription.preferences=preferences;subscription.revision++;ensureProfiles(preferences);prune();save();schedule();send(200,view(subscription));return;
       }
       if(request.method==='DELETE') {delete state.subscriptions[subscription.id];prune();save();send(200,{deleted:true});return;}

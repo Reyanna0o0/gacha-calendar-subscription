@@ -2,6 +2,7 @@ import { normalizePreferences } from '../src/preferences.mjs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { calendarEvents, renderCalendar, itemView } from '../src/calendar.mjs';
 import games from './catalog.json' with { type: 'json' };
+import {calendarFeedPath,gameReadToken,parseCalendarPath} from '../src/feeds.mjs';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const equal=(a,b)=>timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)));
@@ -20,12 +21,14 @@ async function readJSON(request,limit=131072) {
   try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw fail('请求不是有效 JSON');}
 }
 async function profilesFor(db,prefs) {
+  if(!prefs.games.length)return {};
   const keys=prefs.games.map(x=>x.profileKey),rows=await db.prepare(`SELECT key,payload FROM profiles WHERE key IN (${keys.map(()=>'?').join(',')})`).bind(...keys).all();
   return Object.fromEntries(rows.results.map(row=>[row.key,JSON.parse(row.payload)]));
 }
 async function view(db,sub,origin,now) {
   const prefs=JSON.parse(sub.preferences),profiles=await profilesFor(db,prefs);
-  return {id:sub.id,revision:sub.revision,preferences:prefs,feedURL:`${origin}/cal/${sub.id}/${sub.read_token}.ics`,demo:false,localOnly:new URL(origin).hostname==='localhost' || new URL(origin).hostname==='127.0.0.1',events:calendarEvents({preferences:prefs},profiles,now).length,
+  return {id:sub.id,revision:sub.revision,preferences:prefs,feedURL:origin+calendarFeedPath(sub.id,sub.read_token),demo:false,localOnly:new URL(origin).hostname==='localhost' || new URL(origin).hostname==='127.0.0.1',events:calendarEvents({preferences:prefs},profiles,now).length,
+    gameFeeds:prefs.games.map(choice=>({gameId:choice.id,name:byID.get(choice.id).name,feedURL:origin+calendarFeedPath(sub.id,sub.read_token,choice.id),events:calendarEvents({preferences:prefs},profiles,now,{gameId:choice.id}).length,ready:!!profiles[choice.profileKey]?.checkedAt})),
     sources:prefs.games.map(choice=>{const profile=profiles[choice.profileKey];return {id:choice.id,name:byID.get(choice.id).name,checkedAt:profile?.checkedAt || 0,health:profile?(now-profile.checkedAt>3*3600000?'超过 3 小时未更新；':'')+profile.health:'等待首次更新，后台约每小时自动抓取'};})};
 }
 
@@ -79,13 +82,13 @@ export default {async fetch(request,env) {
       }
       throw fail('接口不存在',404);
     }
-    const feed=url.pathname.match(/^\/cal\/([\w-]{32})\/([\w-]{32})\.ics$/);
+    const feed=parseCalendarPath(url.pathname);
     if(feed && ['GET','HEAD'].includes(request.method)) {
-      const sub=await env.DB.prepare('SELECT * FROM subscriptions WHERE id=?').bind(feed[1]).first();
-      if(!sub || !equal(sub.read_token,feed[2]))throw fail('订阅不存在',404);
-      const prefs=JSON.parse(sub.preferences),profiles=await profilesFor(env.DB,prefs);
-      if(!Object.values(profiles).some(x=>x.checkedAt))return send(503,{error:'日历等待首次抓取，请稍后重试'},{'Retry-After':'300'});
-      const ics=renderCalendar({preferences:prefs},profiles,now),etag='"'+hash(ics)+'"';
+      const sub=await env.DB.prepare('SELECT * FROM subscriptions WHERE id=?').bind(feed.id).first(),game=feed.gameId===null?null:byID.get(feed.gameId);
+      if(!sub || (feed.gameId!==null&&!game) || !equal(game?gameReadToken(sub.read_token,game.id):sub.read_token,feed.token))throw fail('订阅不存在',404);
+      const prefs=JSON.parse(sub.preferences),selected={...prefs,games:prefs.games.filter(x=>!game||x.id===game.id)},profiles=await profilesFor(env.DB,selected);
+      if(selected.games.length && !Object.values(profiles).some(x=>x.checkedAt))return send(503,{error:'日历等待首次抓取，请稍后重试'},{'Retry-After':'300'});
+      const ics=renderCalendar({preferences:prefs,revision:sub.revision},profiles,now,{gameId:game?.id??null,gameName:game?.name}),etag='"'+hash(ics)+'"';
       if(request.headers.get('If-None-Match')===etag)return send(304,undefined,{ETag:etag});
       return send(200,request.method==='HEAD'?undefined:ics,{'Content-Type':'text/calendar; charset=utf-8','Cache-Control':'private, max-age=60',ETag:etag});
     }
@@ -112,6 +115,7 @@ export default {async fetch(request,env) {
     if(request.method==='GET')return send(200,await view(env.DB,sub,origin,now));
     if(request.method==='PUT') {
       const input=await readJSON(request),prefs=preferences(input.preferences,JSON.parse(sub.preferences));
+      prefs.modifiedAt=now;
       if(!Number.isInteger(input.revision) || input.revision<1)throw fail('修订号无效');
       const changed=await env.DB.prepare('UPDATE subscriptions SET preferences=?,revision=revision+1 WHERE id=? AND revision=? RETURNING *').bind(JSON.stringify(prefs),sub.id,input.revision).first();
       if(!changed)throw fail('另一端已修改设置，请重新读取后再保存',409);
