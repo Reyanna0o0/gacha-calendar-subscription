@@ -11,6 +11,7 @@ export function sourceHealth(record,game,choice,diagnostics=[]) {
   }
   if(diagnostics.some(x=>['image-text-unverified','image-text-partial'].includes(x.code)))issues.push('部分图片信息不明确，已跳过');
   if(diagnostics.some(x=>['image-text-unavailable','image-text-failed'].includes(x.code)))issues.push('部分图片识别失败');
+  if(diagnostics.some(x=>x.code==='image-text-budget'))issues.push('公告配图超过本轮识别上限');
   if(diagnostics.some(x=>x.code==='announcement-no-absolute-window'))issues.push('公告尚未包含明确排期');
   if(diagnostics.some(x=>x.code==='announcement-end-unconfirmed'))issues.push('部分活动尚未公布截止时刻');
   if(diagnostics.some(x=>String(x.code).startsWith('taptap-') || x.code==='announcement-detail-failed'))issues.push('部分公告读取失败');

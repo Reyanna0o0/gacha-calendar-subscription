@@ -9,7 +9,7 @@ function rangeMatch(text) {
  const relative=text.match(relativeRange);
  return relative?Object.assign([relative[0],undefined,undefined,undefined,undefined,undefined,relative[1],...relative.slice(2)],{relativeStart:true}):null;
 }
-const headingSuffix='版本主题活动|版本活动|联动主题活动|联动预热特别活动|特别登录活动|禁闭者专属试炼|材料副本限时掉落提升|限时玩法活动开启|限时活动开启|签到活动开启|周年活动限时开启|星冕限定共鸣开启|限定共鸣开启|限定共鸣复刻开启|新一期开启|赛场更新|暖暖生日活动开启|双倍奖励活动开启|活动开启|限时活动|主题活动|限时契约|限时追踪|联动追踪开启|联动追踪特别福利|联动追踪|限时寻访|限时画廊|周期挑战|常驻风格轮替UP|限时开启|上新';
+const headingSuffix='版本活动剧情开启|限时趣味玩法|限时挑战|版本签到|限时活动复刻|全新开幕|版本主题活动|版本活动|联动主题活动|联动预热特别活动|特别登录活动|禁闭者专属试炼|材料副本限时掉落提升|限时玩法活动开启|限时活动开启|签到活动开启|周年活动限时开启|星冕限定共鸣开启|限定共鸣开启|限定共鸣复刻开启|新一期开启|赛场更新|暖暖生日活动开启|双倍奖励活动开启|活动开启|限时活动|主题活动|限时契约|限时追踪|联动追踪开启|联动追踪特别福利|联动追踪|限时寻访|限时画廊|周期挑战|常驻风格轮替UP|限时开启|上新';
 const headingPattern=new RegExp('^[·•*★⭐◆✦❖:]*[「【\\[]?(.{2,50}?)[」】\\]J|]?('+headingSuffix+')$');
 const offer=/礼包|直购|特惠|售卖|充值返利|补给上架/;
 const paidDescription=/购买本组付费奖励|优惠组礼限时上架|限时售卖.*礼包/;
@@ -27,9 +27,9 @@ function samePlace(a,b) {
   const overlap=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left));
   return Math.abs(a.center-b.center)<Math.max(a.height,b.height)*0.65 && overlap/Math.max(1,Math.min(a.right-a.left,b.right-b.left))>0.7;
 }
-function orderedLines(pass) {
+function orderedLines(pass,dimensions={}) {
   const selected=[];
-  const completeHeading=line=>line.confidence>=0.80 && /[「【\[]/.test(line.text) && !!heading(line);
+  const completeHeading=line=>line.confidence>=0.80 && (/[「【\[]/.test(line.text) && !!heading(line) || /^(?:预热活动|联动版本)[「【]?[\p{Script=Han}·]{2,30}[」】]?$/u.test(line.text));
   for(const item of (pass?.lines || []).map(bounds).filter(x=>x&&x.text&&Number.isFinite(x.confidence)&&x.height>0).sort((a,b)=>Number(completeHeading(b))-Number(completeHeading(a))||b.confidence-a.confidence)) {
     if(!selected.some(other=>samePlace(item,other)))selected.push(item);
   }
@@ -43,7 +43,7 @@ function orderedLines(pass) {
     group.sort((a,b)=>a.left-b.left);
     if(group.length>1 && group.every(x=>timeLabel.test(x.text)||timeFragment.test(x.text)) && group.some(x=>/\d{1,2}月/.test(x.text)) && group.filter(x=>range.test(x.text)).length<=1 && group.every((x,i)=>!i || x.left-group[i-1].right<=Math.max(x.height,group[i-1].height)*2.5)){
       const dated=group.filter(x=>!timeLabel.test(x.text));
-      reflow.push({...group[0],text:group.map(x=>x.text).join(''),right:group.at(-1).right,bottom:Math.max(...group.map(x=>x.bottom)),confidence:Math.min(...dated.map(x=>x.confidence))});
+      reflow.push({...dated[0],text:group.map(x=>x.text).join(''),right:dated.at(-1).right,bottom:Math.max(...dated.map(x=>x.bottom)),confidence:Math.min(...dated.map(x=>x.confidence))});
     }else reflow.push(...group);
   }
   selected.splice(0,selected.length,...reflow.sort((a,b)=>a.top-b.top||a.left-b.left));
@@ -57,6 +57,23 @@ function orderedLines(pass) {
       line={...line,text:line.text+next.text,bottom:next.bottom,confidence:Math.min(line.confidence,next.confidence)};i++;
     }
     result.push(line);
+  }
+  // A single activity poster often puts its name and type on two centered
+  // lines. Reassemble only adjacent large headings at the top of the image;
+  // captions, columns and body prose cannot supply the activity's identity.
+  const posterType=/^(版本活动剧情开启|限时趣味玩法|限时挑战|版本签到|限时活动复刻|全新开幕|限时活动|限时契约|活动商店)$/;
+  for(let i=0;i<result.length;i++) {
+    const type=result[i],match=type.text.replace(/^[^\p{Script=Han}]+|[^\p{Script=Han}]+$/gu,'').match(posterType);
+    if(!match || type.top>Math.min(300,dimensions.height*0.25))continue;
+    const names=result.slice(0,i).filter(name=>/^[「【\[]?[\p{Script=Han}·•.]{2,30}[」】\]]?$/u.test(name.text)
+      && name.height>=type.height*1.15 && type.top-name.bottom>=-type.height*0.2 && type.top-name.bottom<=name.height*0.8
+      && Math.abs((name.left+name.right-type.left-type.right)/2)<name.height
+      && Math.min(name.right,type.right)>Math.max(name.left,type.left));
+    if(names.length!==1)continue;
+    const name=names[0],text=`「${name.text.replace(/^[「【\[]|[」】\]]$/g,'').replace(/[.•]/g,'·')}」${match[1]}`;
+    result.splice(result.indexOf(name),1);
+    result[result.indexOf(type)]={...name,text,bottom:type.bottom,height:type.bottom-name.top,center:(name.top+type.bottom)/2,confidence:Math.min(name.confidence,type.confidence)};
+    break;
   }
   return result;
 }
@@ -73,6 +90,9 @@ function heading(line) {
 // An activity's own redemption window is not a standalone shop update.
 function excludedSection(line) {
   const text=line.text.replace(/^\d{1,2}(?=[「【\[])/,'');
+  if(text==='直播兑换码')return 'code';
+  if(text==='前瞻直播纪念邮件')return 'notice';
+  if(/^[「【\[].{2,40}[」】\]]活动商店$/.test(text))return 'shop';
   if(/^(?:[「【\[].{2,40}[」】\]|])?(?:插画)?商店(?:更新|上新)$/.test(text))return 'shop';
   if(/^(?:[「【\[].{2,40}[」】\]|])?(?:主题礼盒|名片礼盒|头像框礼盒|组合特供|追踪补给|精选福利组合)$/.test(text))return 'offer';
   if(/^[「【\[][^」】\]|]{0,30}装束(?:订购|复刻)[」】\]|]限时开启$/.test(text))return 'offer';
@@ -97,6 +117,11 @@ const potentialHeading=line=> !(!/[「【\[]/.test(line.text) && /限时开启$/
 function near(a,b) {
   return Math.abs(a.top-b.top)<Math.max(a.height,b.height)*1.3 && Math.abs(a.left-b.left)<Math.max(a.height,b.height)*2;
 }
+function nearDate(a,b) {
+  // A label can be one OCR box or a separate decorative badge. In both cases
+  // the date's right edge and baseline must still occupy the same column.
+  return near(a,b) || Math.abs(a.top-b.top)<Math.max(a.height,b.height)*1.3 && Math.abs(a.right-b.right)<Math.max(a.height,b.height)*2;
+}
 function validRange(match,publishedAt) {
   const date=new Date(publishedAt),year=date.getUTCFullYear(),month=date.getUTCMonth()+1;
   if(!Number.isFinite(year))return false;
@@ -109,18 +134,68 @@ function validRange(match,publishedAt) {
   return end>start && end-start<=180*86400000 && Math.abs(end-publishedAt)<370*86400000;
 }
 
+// Day-only charts and livestream teasers are scheduling evidence, but never a
+// clock time. The core can match these names/days against a detailed official
+// announcement, or report that the schedule is still incomplete.
+function summaryCandidates(first,second,{publishTime,title}) {
+  const results=[];
+  const dateRange=/^(\d{1,2})[./](\d{1,2})[-—–至](\d{1,2})[./](\d{1,2})$/;
+  const titleText=value=>value.replace(/^[「【\[]|[」】\]J|]$/g,'').replace(/[.•]/g,'·');
+  const kinds='限时契约|剧情活动|版本签到|限时趣味玩法|限时挑战|限时活动商店|限时活动';
+  const named=new RegExp('^[「【\\[]?(.{2,35}?)[」】\\]J|]?('+kinds+')$');
+  function calendarTitle(line,lines) {
+    const match=line.text.match(named);
+    if(match)return {title:titleText(match[1])+(match[2]==='版本签到'?' 签到':''),kind:/契约/.test(match[2])?'gacha':/商店/.test(match[2])?'claim':'event'};
+    const quoted=line.text.match(/^[「【\[]?([^「【」】\]]{2,30})[」】\]J|]$/);
+    if(quoted && lines.some(x=>x.top>=line.bottom-line.height*0.25&&x.top-line.bottom<line.height*2&&Math.abs(x.left-line.left)<line.height*2&&x.text==='轮换挑战'))return {title:titleText(quoted[1]),kind:'event'};
+    return null;
+  }
+  const chart=first.some(x=>/版本日历/.test(x.text)&&x.top<400)&&second.some(x=>/版本日历/.test(x.text)&&x.top<400);
+  if(chart)for(const line of first) {
+    const match=line.text.match(dateRange);
+    if(!match||line.confidence<0.94)continue;
+    const otherDate=second.find(x=>near(line,x)&&x.confidence>=0.5&&x.text.match(dateRange)?.slice(1).every((v,i)=>Number(v)===Number(match[i+1])));
+    if(!otherDate)continue;
+    const find=(date,lines)=>lines.filter(x=>x.top>=date.bottom-date.height*0.1&&x.top-date.bottom<date.height*2.8
+      && Math.abs(x.left-date.left)<date.height*3&&calendarTitle(x,lines)).sort((a,b)=>a.top-b.top)[0];
+    const name=find(line,first),otherName=find(otherDate,second),a=name&&calendarTitle(name,first),b=otherName&&calendarTitle(otherName,second);
+    if(!a || !b || name.confidence<0.90 || otherName.confidence<0.30 || a.title!==b.title || a.kind!==b.kind || !near(name,otherName))continue;
+    const numeric=match.slice(1).map(Number),[sm,sd,em,ed]=numeric;
+    const check=[match[0],undefined,sm,sd,0,0,undefined,undefined,em,ed,23,59,undefined];
+    if(!validRange(check,publishTime))continue;
+    results.push({...a,startDay:[sm,sd],endDay:[em,ed],reason:'day-only'});
+  }
+  if(/直播总结|前瞻总结/.test(title || '')) {
+    const preview=line=>{
+      const text=line.text.replace(/^\d{1,2}[>≥.·]*/,''),match=text.match(/^(联动版本|预热活动)[「【]?([^」】]{2,30})[」】]?$/);
+      if(match)return {title:titleText(match[2]),kind:'event'};
+      if(/^[\p{Script=Han}]{2,15}庆典$/u.test(text))return {title:text,kind:'event'};
+      return null;
+    };
+    for(const line of first){
+      const a=preview(line);
+      if(!a || line.confidence<0.94 || !second.some(x=>near(line,x)&&x.confidence>=0.5&&preview(x)?.title===a.title))continue;
+      results.push({...a,reason:'schedule-unannounced'});
+    }
+  }
+  return results.filter((x,i)=>results.findIndex(y=>JSON.stringify(y)===JSON.stringify(x))===i);
+}
+
 export function validateImageText(observation,{publishTime,title='',gameId,titleHints=[]}={}) {
   if(!observation || !Array.isArray(observation.passes) || observation.passes.length!==2 || observation.passes[0]?.engine!=='rapidocr' || observation.passes[1]?.engine!=='apple-vision')return {verified:false,text:'',reason:'missing-independent-observations'};
-  const [first,second]=observation.passes.map(orderedLines);
+  const [first,second]=observation.passes.map(pass=>orderedLines(pass,observation));
   const refinements=(observation.passes[0].refinements || []).map(bounds).filter(x=>x&&x.confidence>=0.90);
   if(!first.length || !second.length)return {verified:false,text:'',reason:'unreadable-image'};
+  const paidPoster=first.find(line=>line.top<250 && /^礼包上(?:架|新)$/.test(line.text) && line.confidence>=0.90
+    && second.some(other=>near(line,other)&&other.confidence>=0.30&&other.text===line.text));
+  if(paidPoster)return {verified:true,text:'',partial:false,verification:'ocr-consensus',accepted:0,rejected:0,candidates:0,ignored:first.filter(x=>rangeMatch(x.text)).length,corroborations:[]};
   const groups=[];let current=null,rejected=0,candidates=0,ignored=0;
   const fallback=String(title).match(/「([^」]{2,45})」/);
   if(fallback && /活动|赛季/.test(title) && !/版本|更新公告|维护公告|布告栏/.test(title))current={title:fallback[1],type:'限时活动',text:`「${fallback[1]}」限时活动`,windows:[],approved:true};
   if(current)groups.push(current);
   for(const line of first) {
     const excluded=excludedSection(line);
-    if(excluded && (current?.excluded===excluded || line.confidence>=0.90 && second.some(other=>near(line,other)&&other.confidence>=0.30&&excludedSection(other)===excluded))){current={excluded};continue;}
+    if(excluded && (current?.excluded===excluded || line.confidence>=0.90 && second.some(other=>near(line,other)&&other.confidence>=0.30&&excludedSection(other)===excluded))){if(excluded==='code')break;current={excluded};continue;}
     let head=heading(line);
     if(head) {
       const other=second.find(other=>near(line,other)&&other.confidence>=0.30&&heading(other));
@@ -150,7 +225,7 @@ export function validateImageText(observation,{publishTime,title='',gameId,title
     const agrees=line.confidence>=0.94 && validRange(match,publishTime) && second.some(other=>{
       const otherMatch=rangeMatch(other.text);
       const same=otherMatch && match.slice(1).every((value,i)=>/^\d+$/.test(value || '')?Number(value)===Number(otherMatch[i+1]):value===otherMatch[i+1]);
-      return near(line,other)&&other.confidence>=0.5&&same&&labelOf(other.text)===kind;
+      return nearDate(line,other)&&other.confidence>=0.5&&same&&labelOf(other.text)===kind;
     });
     if(!current?.approved || !agrees || !ownerAgrees){rejected++;continue;}
     if(!current.windows.some(x=>x.text===match[0] && x.kind===kind))current.windows.push({kind,text:match[0]});
@@ -159,6 +234,7 @@ export function validateImageText(observation,{publishTime,title='',gameId,title
   // The body contains only individually corroborated sections. Dates omitted in
   // either pass stay out; the core still applies its own strict date parser.
   const text=accepted.map(g=>[g.text,g.paidText,...g.windows.map(w=>w.kind+'：'+w.text)].filter(Boolean).join('\n')).join('\n');
-  return {verified:true,text,partial:rejected>0,verification:'ocr-consensus',accepted:accepted.filter(g=>!g.paidText&&!offer.test(g.title)).length,rejected,candidates,ignored,
+  const pending=summaryCandidates(first,second,{publishTime,title});
+  return {verified:true,text,partial:rejected>0,verification:'ocr-consensus',accepted:accepted.filter(g=>!g.paidText&&!offer.test(g.title)).length,rejected,candidates,ignored,...(pending.length?{pending}:{}),
     corroborations:accepted.filter(g=>g.corroboration).map(g=>({title:g.title,source:g.corroboration}))};
 }
