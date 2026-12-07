@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { recommendActivity } from './recommendations.mjs';
 
 export const DAY = 86_400_000;
 const isOffer = item => item.category==='offer' || /礼包|直购|特惠|售卖|充值返利|补给上架/.test(String(item.title || '')+' '+String(item.category || ''));
@@ -47,6 +48,7 @@ export function reconcile(previous, record, game, now) {
         if (existing && distance(existing) > 45 * DAY) existing = null;
         const url = /^https:\/\//.test(row.url || '') ? row.url : '';
         const fields = { identity, side, title, gameId: game.id, gameName: game.name, startTs, endTs, raw: String(event.raw || row.raw || ''), ...(url ? {url} : {}), stale: false,
+          category:String(row.category || existing?.category || '').slice(0,120),activityContext:String(row.activityContext || existing?.activityContext || '').slice(0,600),
           groupKey:row.group?.key || existing?.groupKey || '',groupTitle:row.group?.title || existing?.groupTitle || '',groupKind:row.group?.kind || existing?.groupKind || '',groupURL:row.group?.url || existing?.groupURL || '' };
         if (existing) {
           if (Object.keys(fields).some(k => existing[k] !== fields[k])) Object.assign(existing, fields, { sequence: existing.sequence + 1, modifiedAt: now });
@@ -64,13 +66,18 @@ export function availableItems(choice, profiles, now) {
 
 export function selectedItem(choice, item, preferences) {
   if (!(choice.kinds ?? preferences.kinds).includes(item.side)) return false;
+  if(choice.selection==='recommended') {
+    if((choice.excludedItems||[]).includes(item.uid))return false;
+    if((choice.includedItems||[]).includes(item.uid))return true;
+    return recommendActivity(item).recommended;
+  }
   return choice.selection==='selected' ? (choice.includedItems || []).includes(item.uid) : !(choice.excludedItems || []).includes(item.uid);
 }
 
 export function itemView(choice, profiles, now) {
   const profile=profiles[choice.profileKey];
   return {gameId:choice.id,profileKey:choice.profileKey,checkedAt:profile?.checkedAt || 0,
-    items:availableItems(choice,profiles,now).map(({uid,title,side,startTs,endTs,stale,groupKey,groupTitle,groupKind})=>({uid,title,side,startTs,endTs,stale,...(groupKey?{group:{key:groupKey,title:groupTitle,kind:groupKind}}:{})}))};
+    items:availableItems(choice,profiles,now).map(item=>{const {uid,title,side,startTs,endTs,stale,groupKey,groupTitle,groupKind}=item;return {uid,title,side,startTs,endTs,stale,recommendation:recommendActivity(item),...(groupKey?{group:{key:groupKey,title:groupTitle,kind:groupKind}}:{})};})};
 }
 
 export function calendarEvents(subscription, profiles, now, {gameId=null,gameIds=null}={}) {

@@ -42,7 +42,7 @@ export function normalizePreferences(input, games, previous) {
     if(mode!=='inherit' && !modes.includes(mode))throw fail('游戏的日程显示方式无效');
     const sourceChanged=prior && prior.profileKey!==profileKey;
     const selection=owns(choice,'selection')?choice.selection:sourceChanged?'all':prior?.selection??'all';
-    if(!['all','selected'].includes(selection))throw fail('新增活动的选择方式无效');
+    if(!['all','selected','recommended'].includes(selection))throw fail('新增活动的选择方式无效');
     const itemSetting=key=>owns(choice,key)?choice[key]:sourceChanged?[]:prior?.[key]??[];
     return {id:game.id,gachaSource,eventSource,profileKey,mode,kinds:content===null?null:kinds(content,true),selection,
       excludedItems:ids(itemSetting('excludedItems')),includedItems:ids(itemSetting('includedItems'))};

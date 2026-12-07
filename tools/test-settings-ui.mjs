@@ -89,6 +89,45 @@ try {
   checked('刷新不丢草稿，批量勾选保留列表位置，保存后同一链接确实更新排期');
   await page.screenshot({path:evidence+'/activities.png',fullPage:true});
 
+  await game('r1999').locator('.activity-details > summary').click();
+  const policy=game('r1999').getByRole('combobox',{name:'重返未来：1999 新活动处理',exact:true});
+  await policy.selectOption('recommended');
+  const story=game('r1999').getByRole('checkbox',{name:'重返未来：1999 订阅 剧情活动 · 星海旅途 1',exact:true});
+  const gift=game('r1999').getByRole('checkbox',{name:'重返未来：1999 订阅 签到活动 · 每日期待 3',exact:true});
+  assert.equal(await story.isChecked(),true);assert.equal(await gift.isChecked(),false);
+  const itemTitles=await game('r1999').locator('.item-title').allTextContents();
+  assert.ok(itemTitles.indexOf('剧情活动 · 星海旅途 4')<itemTitles.indexOf('签到活动 · 每日期待 3'));
+  assert.equal(await game('r1999').locator('.badge.recommended').count(),12);
+  await story.uncheck();await gift.check();
+  await game('r1999').getByRole('button',{name:'刷新活动列表',exact:true}).click();
+  await page.waitForFunction(()=>!document.querySelector('#subscription').shadowRoot.querySelector('.card').hasAttribute('aria-busy'));
+  assert.equal(await story.isChecked(),false);assert.equal(await gift.isChecked(),true);
+  await save.click();await page.waitForFunction(()=>!document.querySelector('#subscription').shadowRoot.querySelector('.card').hasAttribute('aria-busy'));
+  assert.equal(await policy.inputValue(),'recommended');
+  const smartView=await(await fetch(origin+'/api/subscriptions/'+binding.id,{headers:auth})).json();
+  const smartChoice=smartView.preferences.games.find(g=>g.id==='r1999');
+  const smartICS=await(await fetch(origin+new URL(feed).pathname)).text();
+  assert.equal(smartChoice.includedItems.length,1);assert.equal(smartChoice.excludedItems.length,1);
+  assert.ok(smartICS.includes(smartChoice.includedItems[0]));assert.ok(!smartICS.includes(smartChoice.excludedItems[0]));
+  assert.equal(smartView.feedURL,feed);
+  await game('r1999').getByRole('combobox',{name:'重返未来：1999 活动排序',exact:true}).selectOption('end');
+  assert.equal(await game('r1999').locator('.item-title').first().textContent(),'剧情活动 · 星海旅途 1');
+  await page.setViewportSize({width:390,height:844});await policy.scrollIntoViewIfNeeded();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.screenshot({path:evidence+'/smart-mobile.png'});
+  await page.setViewportSize({width:1280,height:1000});
+  await game('r1999').locator('.activity-details > summary').click();
+  checked('智能推荐筛选剧情与挑战、降低签到优先级，手动增减经刷新保存后与同一链接的 ICS 一致');
+
+  await root.getByRole('button',{name:'启用智能推荐',exact:true}).click();
+  assert.equal(await game('hsr').getByRole('combobox',{name:'崩坏：星穹铁道 新活动处理',exact:true}).inputValue(),'recommended');
+  assert.equal(await firstItem.isChecked(),false);
+  await save.click();await page.waitForFunction(()=>!document.querySelector('#subscription').shadowRoot.querySelector('.card').hasAttribute('aria-busy'));
+  const bulkView=await(await fetch(origin+'/api/subscriptions/'+binding.id,{headers:auth})).json();
+  assert.ok(bulkView.preferences.games.every(g=>g.selection==='recommended'));
+  assert.equal(bulkView.feedURL,feed);assert.deepEqual(bulkView.preferences.games.find(g=>g.id==='r1999').excludedItems,smartChoice.excludedItems);
+  checked('一键为所有关注游戏启用智能推荐，已记录的手动选择与固定链接保持不变');
+
   await root.locator('.title-options > summary').click();
   const titleStyle=root.getByRole('combobox',{name:'日程标题',exact:true});
   await titleStyle.selectOption('activity');await save.click();
@@ -191,6 +230,9 @@ try {
   await onboarding.locator('.catalog').getByRole('button',{name:'Fate/Grand Order ＋',exact:true}).click();
   await onboarding.getByRole('button',{name:'创建订阅',exact:true}).click();
   await onboarding.getByRole('button',{name:'保存设置',exact:true}).waitFor();
+  const freshBinding=await onboarding.evaluate(()=>JSON.parse(localStorage.getItem('gacha-subscription')));
+  const freshView=await(await fetch(origin+'/api/subscriptions/'+freshBinding.id,{headers:{Authorization:'Bearer '+freshBinding.editToken}})).json();
+  assert.equal(freshView.preferences.games[0].selection,'recommended');
   assert.equal(await onboarding.getByRole('heading',{name:'正在准备你的日历'}).isVisible(),true);
   assert.equal(await onboarding.getByRole('link',{name:'添加到苹果日历'}).count(),0);
   await fresh.close();
