@@ -1,6 +1,14 @@
 {
-  "name": "gacha-calendar-subscription-prototype",
-  "version": "0.0.0",
+  "name": "gacha-calendar-subscription",
+  "version": "0.1.0",
+  "description": "二游日历订阅：选择游戏与活动，通过固定 ICS 链接同步到日历客户端",
+  "license": "MIT",
+  "author": "Reyanna0o0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Reyanna0o0/gacha-calendar-subscription.git"
+  },
+  "homepage": "https://github.com/Reyanna0o0/gacha-calendar-subscription#readme",
   "private": true,
   "type": "module",
   "engines": {

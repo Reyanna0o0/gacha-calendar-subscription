@@ -1,4 +1,5 @@
-本文件保存按日期记录的开发过程与详细配置，仓库首页与 core 来源致谢见 README.md
+本文件为历史开发记录，描述对应日期的实现与验证，不作为当前安装说明。
+当前项目介绍见 README.md；用户操作见 docs/USAGE.md；部署见 docs/DEPLOYMENT.md；核心来源见 docs/CORE-ADAPTATIONS.md。
 
 概览图库与直播摘要（2026-12-05）
 

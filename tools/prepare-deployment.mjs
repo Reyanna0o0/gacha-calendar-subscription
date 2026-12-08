@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 const root=process.cwd(),destination=path.join(root,'deployment-package');
-const files=['package.json','package-lock.json','.gitignore','README.md','README.txt','DEPLOY-FREE.txt','THIRD-PARTY.txt','cloudflare/worker.mjs','cloudflare/catalog.json','cloudflare/wrangler.jsonc','cloudflare/pages/entry.mjs','cloudflare/pages/wrangler.jsonc'];
-const directories=['src','data','client','vendor','test','tools','.github/workflows','cloudflare/migrations','cloudflare/public'];
+const {name,version}=JSON.parse(fs.readFileSync('package.json','utf8'));
+const files=['package.json','package-lock.json','.gitignore','LICENSE','CHANGELOG.md','README.md','README.txt','DEPLOY-FREE.txt','THIRD-PARTY.txt','cloudflare/worker.mjs','cloudflare/catalog.json','cloudflare/wrangler.jsonc','cloudflare/pages/entry.mjs','cloudflare/pages/wrangler.jsonc'];
+const directories=['docs','src','data','client','vendor','test','tools','.github/workflows','cloudflare/migrations','cloudflare/public'];
 for(const directory of directories)for(const entry of fs.readdirSync(directory,{recursive:true,withFileTypes:true}))if(entry.isFile())files.push(path.relative(root,path.join(entry.parentPath,entry.name)));
 const unique=[...new Set(files)].sort();
 for(const file of unique) {
@@ -14,5 +15,5 @@ for(const file of unique) {
 fs.rmSync(destination,{recursive:true,force:true});
 const manifest=[];
 for(const file of unique){const target=path.join(destination,file);fs.mkdirSync(path.dirname(target),{recursive:true});const bytes=fs.readFileSync(file);fs.writeFileSync(target,bytes);manifest.push({file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});}
-fs.writeFileSync(path.join(destination,'deployment-manifest.json'),JSON.stringify({createdAt:new Date().toISOString(),published:false,files:manifest},null,2)+'\n');
-console.log(`Prepared ${manifest.length} files; database, credentials and test evidence excluded`);
+fs.writeFileSync(path.join(destination,'deployment-manifest.json'),JSON.stringify({schemaVersion:1,name,version,createdAt:new Date().toISOString(),files:manifest},null,2)+'\n');
+console.log(`Prepared ${name} v${version}: ${manifest.length} files; database, credentials and test evidence excluded`);

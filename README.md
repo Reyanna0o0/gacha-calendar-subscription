@@ -1,97 +1,96 @@
 # 二游日历订阅
 
-在网页中选择关注的游戏、活动和卡池，生成合并订阅、按游戏拆分或自定义分组的固定链接，供 iPhone、iPad、Mac 等设备的日历客户端使用。后续调整关注内容，继续使用原来的链接。
+**选好游戏，订阅一次，把活动安排留在你常用的日历里。**
 
-[打开订阅设置](https://gacha-calendar-direct.pages.dev/settings/) · [部署说明](DEPLOY-FREE.txt) · [开发记录与详细配置](README.txt)
+在网页中关注游戏、挑选活动和卡池，生成固定的 ICS 订阅链接。iPhone、iPad 和 Mac 可以直接用苹果日历订阅，无需安装或签名专用 App。以后增减游戏、调整活动和分组，保存后由日历客户端刷新同一条链接。
 
-## 项目来源与致谢
+[打开设置页](https://gacha-calendar-direct.pages.dev/settings/) · [使用说明](docs/USAGE.md) · [自建服务](docs/DEPLOYMENT.md) · [下载 v0.1.0](https://github.com/Reyanna0o0/gacha-calendar-subscription/releases/tag/v0.1.0)
 
-本仓库由 [Reyanna0o0](https://github.com/Reyanna0o0) 独立维护，包含网页设置前端、订阅管理、ICS 输出和部署工具。游戏来源与排期解析基于 **[EastMG](https://github.com/EastMG) 开发的 [gacha-calendar-core](https://www.npmjs.com/package/gacha-calendar-core)**，感谢原作者开放核心代码和维护游戏来源。
-
-| 内容 | 来源与说明 |
-| --- | --- |
-| 原始项目 | [EastMG/dsh-gacha-calendar](https://github.com/EastMG/dsh-gacha-calendar)；core 与 DSH 插件由该仓库构建 |
-| 原作者的 core 包 | [npm：gacha-calendar-core](https://www.npmjs.com/package/gacha-calendar-core) |
-| core 许可证 | MIT，`Copyright (c) 2026 EastMG`；完整原文保留在 [vendor/CORE-LICENSE.txt](vendor/CORE-LICENSE.txt) |
-| 本项目采用的 core | 包含日历订阅适配修复的 [fork 分支](https://github.com/Reyanna0o0/dsh-gacha-calendar/tree/codex/calendar-announcement-coverage)，其构建产物保存在 [vendor/core.mjs](vendor/core.mjs) |
-| 具体版本与校验 | [vendor/provenance.json](vendor/provenance.json) 记录上游地址、修复分支、提交 SHA 和构建文件 SHA-256 |
-| 向上游贡献 | [EastMG/dsh-gacha-calendar pull/5](https://github.com/EastMG/dsh-gacha-calendar/pull/5)，包含未来活动、跨年日期、独立兑换阶段、公告与概览图解析等修复 |
-
-core 的修改在上述 fork 的源代码中完成，再构建并同步到本仓库。这里的副本包含本项目正在使用的修复，具体内容以记录的提交为准；它与 npm 上游发布包有独立的更新过程。
-
-网页设置、固定订阅链接、用户偏好、ICS 服务及双 OCR 宿主适配在本仓库实现。二维码组件等其他依赖的来源与许可证见 [THIRD-PARTY.txt](THIRD-PARTY.txt)。公告文字与图片的来源链接及内容哈希随对应数据或测试夹具保留。
+> 当前实例创建新订阅需要维护者提供的**创建码**；已有订阅可用自己的**管理码**恢复。没有创建码时，可以按部署说明搭建自己的实例。下载源码只用于开发或部署，普通使用者直接打开网页即可。
 
 ## 可以做什么
 
-- 搜索并添加游戏与区服，分别选择活动、卡池或两者
-- 按版本或公告查看子条目，批量选择或逐项勾选
-- 选择完整活动时段、仅结束时间，或开始与结束两个时间点
-- 新添加的游戏默认智能推荐版本剧情、角色故事、小游戏和战斗挑战；也可自动加入全部活动或只订阅手动勾选的条目
-- 重要活动优先排序，展示活动类型；可切换为按结束时间排列
-- 复制固定订阅链接、打开日历订阅，或通过二维码在另一台设备添加
-- 合并为一个日历，或每款游戏一个日历；日程标题可自动选择、只显示活动名或保留游戏名
-- 自定义分组：几款游戏共用一条链接，其余游戏单独订阅；改组名、增减或移动成员后继续使用原组链接
-- 使用管理码在其他浏览器恢复设置；保存后继续更新原订阅
-- 定期抓取公开来源；图片公告由两套本地 OCR 交叉核对，未知或冲突的时间保留诊断
+| 你想做的事 | 对应功能 |
+| --- | --- |
+| 只看关注的游戏 | 搜索游戏与区服，分别选择活动、卡池，逐项勾选 |
+| 先看到重要内容 | 优先推荐版本剧情、角色故事、小游戏与战斗挑战，保留手动选择 |
+| 只记住活动截止时间 | 完整活动时段、仅结束时间、开始与结束两个时间点 |
+| 按自己的习惯整理 | 所有游戏合并、每个游戏独立，或几款游戏自定义分组 |
+| 让日历标题更简洁 | 自动标题、仅活动名、游戏名与活动名三种选择 |
+| 之后随时调整 | 分组改名、增减成员、修改活动选择，沿用原订阅链接 |
+| 换设备继续管理 | 用管理码恢复设置，二维码与复制链接便于添加订阅 |
 
-## 使用
+页面支持移动端和深色外观。来源诊断、跨设备管理等操作收在折叠区域。按版本或公告整理的活动子条目显示在网页中；苹果日历仍按独立日程展示。
 
-1. 打开[订阅设置页](https://gacha-calendar-direct.pages.dev/settings/)。创建新订阅需要部署者提供的创建码；已有订阅可用管理码恢复。
-2. 添加关注的游戏，展开“选择具体活动与卡池”勾选内容；在每款游戏的“日程设置”中选择完整时段或仅结束时间，然后保存。
-3. 在顶部选择“合并订阅”“按游戏订阅”或“自定义分组”，并保存。合并模式使用一条链接；按游戏订阅可展开对应链接列表；自定义分组先在“管理分组”中新建组、填写名称并勾选游戏，再展开“获取分组与单独订阅链接”。后续修改仍在同一设置页保存，日历客户端下次拉取时更新。
+## 第一次使用
 
-每款游戏的“自动选择”提供三种方式：“智能推荐重要活动”“自动加入全部新活动”和“只保留手动勾选的活动”。智能推荐依据来源中每个活动自己的类型与说明，将主要剧情和玩法自动加入；签到、资源加成、兑换提醒与类型信息不足的内容留给玩家选择。已开启的卡池内容继续加入。推荐使用可解释的本地规则，不调用付费 AI；未提供类型的来源覆盖可能有限。
+1. 打开[设置页](https://gacha-calendar-direct.pages.dev/settings/)，点击「添加游戏」，选择游戏与区服。
+2. 填入创建码，点击「创建订阅」。首次数据获取完成后，可以展开「选择具体活动与卡池」继续调整。
+3. 选择「合并订阅」「按游戏订阅」或「自定义分组」，点击「保存设置」。
+4. 点击「添加到苹果日历」，或用 iPhone 扫描二维码。之后只需在网页保存修改，日历刷新时会同步。
 
-旧订阅保留原来的选择方式，可点击“关注的游戏”旁的“启用智能推荐”一次启用，或为每款游戏单独切换，然后保存。手动勾选或取消始终优先，活动改期、补充说明或后台刷新不会覆盖这些选择；切换模式也保留已记录的手动选择。重要性排序只影响设置页，日历客户端仍按日期展示。
+详细操作、智能推荐规则、固定链接说明与刷新排错见 [使用说明](docs/USAGE.md)。
 
-页面顶部可以直接复制链接或添加到苹果日历；二维码、日历默认设置和跨设备管理按需展开。每款游戏的数据来源、检查时间与诊断位于“日程设置 → 高级 · 数据来源与诊断”。页面跟随设备的浅色或深色外观。
+## 项目来源与致谢
 
-顶部“标题”选项默认采用自动模式：合并和自定义分组日历的日程为“游戏名 · 活动名”，单游戏日历以游戏名命名，日程只显示活动名。所有订阅方式都可以改为“仅活动名称”或“游戏名 · 活动名称”；开始、结束等时间点标记仍保留，改标题沿用原日程身份。
+本项目由 [Reyanna0o0](https://github.com/Reyanna0o0) 独立维护和发布，网页设置、订阅管理、ICS 输出、智能推荐及云端部署在本仓库实现。
 
-合并链接与各游戏链接同时有效，拆分不额外创建订阅记录或抓取任务。移除游戏后，其原链接返回空日历，刷新后清除旧条目；重新关注恢复同一链接。切换到拆分日历时，需要在日历客户端分别添加，建议取消勾选原合并日历以免重复显示。拆分链接的读取权限仅对应一款游戏；原有合并链接仍能读取全部已关注游戏。
+游戏目录、数据来源与排期解析基于 **[EastMG](https://github.com/EastMG) 开发的 [gacha-calendar-core](https://www.npmjs.com/package/gacha-calendar-core)**，原项目为 [EastMG/dsh-gacha-calendar](https://github.com/EastMG/dsh-gacha-calendar)。感谢原作者开放核心代码并维护游戏来源。
 
-自定义分组中，每款游戏只属于一个组；勾选已在其他组中的游戏会将它移入当前组。未分组的游戏自动显示单独链接。组链接绑定固定组编号，和名称、成员顺序、成员数量无关；日历以组名命名。清空成员会保留组与原链接，并返回空日历；删除组后旧链接也返回空日历，便于客户端清除旧条目。删除后新建同名组会产生新链接，要继续沿用原链接时请保留空组。原合并链接和已有单游戏链接仍有效；同一游戏只勾选一份对应日历即可避免重复。分组不增加来源抓取任务，旧客户端保存时也会保留已有分组。
+当前附带的 `vendor/core.mjs` 是我们的 [fork](https://github.com/Reyanna0o0/dsh-gacha-calendar/tree/codex/calendar-announcement-coverage) 构建，包含未来活动、跨年日期、活动与兑换阶段分离、官方全文及图片公告解析等适配；这些核心修改通过 [上游 PR #5](https://github.com/EastMG/dsh-gacha-calendar/pull/5) 提交。订阅服务有自己的版本与发布流程，使用的 core 以 [provenance.json](vendor/provenance.json) 中的提交和校验值为准。
 
-默认云端工作流每小时第 17 分钟尝试刷新来源，实际执行可能延迟；日历客户端的刷新时间由客户端决定。公告只写“更新后”时不推算开服时刻，礼包与纯售卖内容不作为活动，尚未公布或识别不一致的排期不会被补成猜测的时间。
+- [核心来源与修改说明](docs/CORE-ADAPTATIONS.md)：原 core、核心修复、宿主与前端的具体分工。
+- [MIT 许可证](LICENSE)：本仓库独立实现的代码；原 core 的 `Copyright (c) 2026 EastMG` 和完整许可证保留于 [CORE-LICENSE.txt](vendor/CORE-LICENSE.txt)。
+- [第三方说明](THIRD-PARTY.txt)：二维码库、OCR 依赖及相关来源；第三方代码和公告材料保留各自的权利与声明。
 
-## 本地运行
+## 更新与当前边界
+
+默认云端任务在每小时第 17 分钟尝试抓取已订阅的来源。图片公告使用两套本地 OCR 核对，确认后的排期自动进入日历；没有明确日期或识别相互矛盾的内容保留诊断。智能推荐使用本地规则，不调用付费 AI。
+
+GitHub Actions 可能排队或延迟，苹果日历的刷新时间也由客户端决定。保存设置不会立即触发手机刷新；「刷新活动列表」读取的是服务已经获取的数据。现有 Pages 入口已在实际 iPhone 上验证过无代理订阅和手动刷新，不能据此保证所有网络都能访问或后台即时更新。
+
+游戏目录包含的条目不代表公告完整覆盖。源站变动、未公开排期和图片分歧仍可能造成缺失；礼包、纯售卖内容不算活动，公告仅写「更新后」时不推算具体开服时间。新游戏仍需登记并适配真实来源。
+
+v0.1.0 发布内容为**独立网页与订阅服务**。原 DSH 插件、浏览器扩展的集成实验保留在开发记录中，本次下载包不包含它们的安装包。版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 本地运行与部署
 
 需要 Node.js 22 或更新版本。
 
 ```bash
-git clone https://github.com/Reyanna0o0/gacha-calendar-subscription.git
+git clone --branch v0.1.0 https://github.com/Reyanna0o0/gacha-calendar-subscription.git
 cd gacha-calendar-subscription
 npm ci
 CREATE_KEY='replace-with-your-own-create-key' npm start
 ```
 
-打开 `http://127.0.0.1:8787/settings/`，使用上面自行设置的创建码。默认数据文件位于 `.data/subscriptions.json`。这个本机地址仅用于本地验证；跨设备订阅使用可访问的 HTTPS 部署地址。
+打开 `http://127.0.0.1:8787/settings/`，使用自行设置的创建码。数据默认保存在 `.data/subscriptions.json`。该地址仅用于本机验证；手机订阅需要持续可访问的 HTTPS 服务。
 
-本地完整图片识别还需要 macOS、Python 和 Apple Vision，准备方式见 [README.txt](README.txt)。core 本身不依赖这些宿主能力。
+云端方案使用 **Cloudflare Pages / Workers + D1 + GitHub Actions**：网页与日历接口读取 D1，Actions 运行 core 和图片识别后写入共享日程。按免费方案配置起步，额度与可用性以平台实际情况为准。完整步骤、OCR 环境和升级方法见 [部署说明](docs/DEPLOYMENT.md)。
 
-## 部署与目录
-
-当前部署组合为 Cloudflare Pages / Workers、D1 和 GitHub Actions。设置页与订阅接口读取 D1，Actions 运行 core 和图片识别并写回日程。部署步骤见 [DEPLOY-FREE.txt](DEPLOY-FREE.txt)。
+## 开发与反馈
 
 | 目录 | 用途 |
 | --- | --- |
-| `client/` | 网页设置、共用订阅组件和二维码代码 |
-| `src/` | 订阅服务、日历输出、来源传输和图片核验 |
-| `cloudflare/` | Worker、Pages 入口、数据库迁移与网页构建副本 |
-| `vendor/` | 固定版本的 core 构建、原作者许可证和来源记录 |
-| `tools/` | 构建、core 同步、OCR、抓取与部署检查工具 |
-| `test/` | 服务回归与官方公告识别夹具 |
-| `.github/workflows/` | 定时更新来源的工作流 |
-
-修改网页后运行 `npm run build:pages` 同步部署产物。更新 core 时使用 `node tools/sync-core.mjs <已提交并通过检查的core目录>`，同步构建文件及来源记录。
+| `client/` | 网页设置与共用订阅组件 |
+| `src/` | 订阅管理、ICS、推荐规则、来源传输与图片核验 |
+| `cloudflare/` | Worker、Pages、D1 迁移和网页构建副本 |
+| `vendor/` | 固定 core 构建、原作者许可证和来源记录 |
+| `tools/` | 构建、同步 core、OCR、部署与验证工具 |
+| `test/` | 服务回归与公告识别夹具 |
+| `docs/` | 使用、部署和来源适配说明 |
 
 ```bash
 npm test
 npm run build:pages
 npm run test:cloudflare
 npm run test:pages
+npm run test:settings
+npm run package:deployment
 ```
 
-已安装 Chrome 时，可运行 `npm run test:settings` 检查实际页面交互、手机宽度布局和深色模式。它使用独立浏览器与测试数据，不读取个人订阅；截图与检查记录写入忽略提交的 `Evidence/settings-ui/`。
+界面检查需要本机 Chrome，使用隔离的测试数据。完整图片识别需要 macOS、Python 与 Apple Vision；core 和网页本身不依赖这些宿主环境。部署包输出到 `deployment-package/`，包含校验清单，数据库、密钥、个人订阅链接和管理码不随源码分发。
 
-数据库、部署密钥、个人订阅链接、管理码和本地验证记录不随源码分发。已支持的游戏仍可能存在公告缺失、源站变化或识别分歧，来源状态会单独显示。
+反馈缺失活动时，请在 [Issues](https://github.com/Reyanna0o0/gacha-calendar-subscription/issues) 提供游戏与区服、活动名、官方公告链接和来源诊断，避免贴出管理码或个人订阅地址。修改 core 时先在 fork 中修改源代码、验证并提交，再运行 `node tools/sync-core.mjs <core目录>` 同步构建与来源记录。
+
+[历史开发记录](README.txt)仅用于追溯；当前用户操作与部署以 `docs/` 为准。
